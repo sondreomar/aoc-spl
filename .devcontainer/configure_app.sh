@@ -6,6 +6,12 @@ set -e
 conf="https://localhost:8089/servicesNS/nobody/advent-of-code/configs/conf-aoc"
 auth="admin:$SPLUNK_PASSWORD"
 
+for _ in $(seq 60); do
+  curl -sk -o /dev/null --fail -u "$auth" --max-time 5 https://localhost:8089/services/server/info && break
+  echo "Waiting for Splunk..."
+  sleep 5
+done
+
 curl -sk --fail-with-body -o /dev/null -u "$auth" "$conf/paths" --data-urlencode "repo_root=$PWD"
 echo "repo_root = $PWD"
 
