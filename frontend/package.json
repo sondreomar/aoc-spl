@@ -9,6 +9,7 @@
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'test/**/*.test.mjs'"
   },
   "dependencies": {
+    "@fontsource/source-code-pro": "^5.3.1",
     "@splunk/react-icons": "^5.15.0",
     "@splunk/react-page": "^8.3.2",
     "@splunk/react-search": "^8.0.0",

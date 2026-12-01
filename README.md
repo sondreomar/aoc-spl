@@ -28,19 +28,45 @@ at <http://localhost:8000> on the **Workbench** page.
 
 ## Workbench
 
-The **Workbench** page shows a day's puzzle next to its solution:
+The **Advent of Code** page (the app's start page, the Workbench) shows cards for the puzzle, your input and each example on the left and the
+solution on the right; drag the handle between them to resize. Click a card's header to fold it to
+one line (the puzzle to your answers, a run to its latest result). Width and folding are
+remembered in the browser.
 
-- **Puzzle:** the puzzle text and your accepted answers. Fetch your input from here (once per
-  day). After solving part 1, use **Refresh** to load part 2.
+- **Puzzle:** the puzzle text and your accepted answers, styled like adventofcode.com (its colours
+  and Source Code Pro, bundled from `@fontsource/source-code-pro`, SIL OFL). Your stars per day
+  come from the year's calendar page (cached for 15 minutes) and show in the day picker and the
+  title, and per year (from the events page) in the year picker. Completion lines, quiet asides
+  and light actions in `[brackets]` follow the site too. After solving part 1, use **Refresh** to
+  load part 2 and update the stars.
 - **Solution:** an SPL editor for `solutions/YYYY/DD-P.spl`, with tabs for the two parts and
-  **New variant** for alternatives (`DD-P-name.spl`). Enter adds a line, Ctrl+S saves (and updates
-  the saved searches), Ctrl+Enter runs. Unsaved changes are kept while the page is open.
-- **Runner:** runs the editor's text against your input and each example, and compares the
-  result with the expected answer. The answer is the `answer` field of the first result, or else
-  its first field not starting with `_`. For an example, every `inputaoc YYYY-DD.txt` for the
-  day is swapped for the example's file in the search that's run; the saved file isn't changed.
-- **Examples:** add one from a code block or selected text in the puzzle, and fill in the
-  answers the puzzle gives for it. They're saved next to the inputs (gitignored).
+  **New variant…** in the variant menu for alternatives (`DD-P-name.spl`). Enter adds a line, Ctrl+S (or **Save**) saves
+  and updates the saved searches, Ctrl+Enter (or **Run all**) runs, and Ctrl+/ comments out the
+  selected lines with ```` ``` ```` as in Splunk's search bar (the key left of right Shift, Ctrl+'
+  on Nordic keyboards). Ctrl+Space opens autocomplete (it doesn't pop up while typing). Unsaved
+  changes are kept while the page is open.
+- **Runs:** a card for your input and one per example, each with its latest result (✓/✗ against
+  the expected answer, time, job) and the input next to its output. Your input is fetched
+  automatically when you're logged in (once per day, as Advent of Code asks). **Run examples**
+  runs every example, **Run all** your input and the examples that have an expected answer. Input and output boxes are up to 20 lines tall and scroll both ways; **Expand** shows
+  them side by side on top of the page, scrolling together so grids stay aligned. The answer is the value of a `solution`
+  field, if the rows that have one agree on it (one row with a value, or the same value on several,
+  as `| eventstats sum(x) as solution` gives; different values are reported as ambiguous). Without
+  a `solution` field, the result must be a single row with a single field (fields starting with
+  `_` don't count), such as `| stats sum(x)`, or there's no answer to check. For an example, every
+  `inputaoc YYYY-DD.txt` for the day is swapped for the example's file in the search that's run;
+  the saved file isn't changed.
+- **Output:** shown as monospace text, one field at a time (a Field picker appears when there are
+  several), up to 1000 rows. A multivalue field prints one value per line, so a grid shows as a
+  grid: end the search early, e.g. with `| table grid`, to look at intermediate state. Results with
+  more than one field also get a **Table** of all fields below: numbered rows, a header that stays
+  in view, and the cells the answer comes from highlighted. Click the Input or Output label to fold
+  both boxes, or Table to fold the table, in the card and in Expand (remembered per card).
+- **Examples:** hover over a code block in the puzzle and click **+ Add as example** (on a block
+  that's already an example, the button names it and removes it), or use **+ New example** below
+  the cards. Then fill in **Expected**, the answer the puzzle gives for it, for the part you're
+  solving; **Save** appears once you change it or the input. **⋯** has **Delete example**. They're saved next to the inputs
+  (gitignored).
 
 ## Advent of Code session token
 
@@ -63,7 +89,8 @@ read -rs token && printf '%s\n' "$token" > ~/.config/aocd/token && chmod 600 ~/.
 `/opt/splunk/.config/aocd`, and the app reads the file on every request, so a new token works
 at once, with no rebuild or restart.
 
-Or use **Set token** on the Workbench page, which writes the same file.
+Or use **Set token** (or **Change token** in the user menu) on the Workbench page, which writes the
+same file. **Sign out** in that menu deletes it.
 
 **Check it** (in the container):
 

@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import styled from 'styled-components';
+import styled, { createGlobalStyle } from 'styled-components';
+import { variables } from '@splunk/themes';
+import { AOC, MONO } from '../aoc';
 import Input from '@splunk/react-search/components/Input';
 import fetchSearchBNFs from '@splunk/react-search/utils/searchBNFs';
+import { toggleLineComments } from '../spl';
 
 // The server's searchbnf.conf, parsed once per page, so custom commands such as inputaoc are known.
 let syntaxPromise;
@@ -13,13 +16,80 @@ const loadSyntax = () => {
 const Frame = styled.div`
     .ace_editor {
         font-size: 13px;
+        font-family: ${MONO} !important;
+        background: ${AOC.code};
+    }
+    .ace_gutter {
+        background: ${AOC.background};
+        color: #4a4a66;
+    }
+    .ace_gutter-active-line {
+        background: ${AOC.code};
+        color: ${AOC.text};
+    }
+    .ace_comment {
+        color: ${variables.contentColorMuted};
+        font-style: italic;
+    }
+`;
+
+// Ace adds the autocomplete popup and its tooltips to <body>, light by default.
+const PopupStyle = createGlobalStyle`
+    .ace_editor.ace_autocomplete,
+    .ace_tooltip {
+        background: ${variables.backgroundColorPopup};
+        color: ${variables.contentColorDefault};
+        border: 1px solid ${variables.borderColor};
+        box-shadow: ${variables.overlayShadow};
+    }
+    .ace_editor.ace_autocomplete .ace_marker-layer .ace_active-line,
+    .ace_editor.ace_autocomplete .ace_line-hover {
+        background: ${variables.backgroundColorHover};
+        border: none;
+    }
+    .ace_editor.ace_autocomplete .ace_completion-highlight {
+        color: ${variables.accentColorPositive};
     }
 `;
 
 /**
- * Splunk's search bar editor (Ace with SPL highlighting and autocomplete), set up for multi-line
- * solutions: Enter inserts a newline instead of submitting, Ctrl/Cmd+S calls onSave and
- * Ctrl/Cmd+Enter calls onRun.
+ * Highlights ``` comments, which react-search's SPL mode doesn't: a ``` outside a string starts a
+ * comment and the next ``` ends it, across lines too. Rebuilds the mode's tokenizer from its rules.
+ */
+function addCommentRule(session) {
+    const mode = session.getMode();
+    const rules = mode.$highlightRules?.getRules?.();
+    const Tokenizer = mode.$tokenizer?.constructor ?? mode.getTokenizer().constructor;
+    if (!rules || rules.aocComment) {
+        return;
+    }
+    const enter = (state, stack) => {
+        if (state !== 'start' || stack.length) {
+            stack.unshift('aocComment', state);
+        }
+        return 'aocComment';
+    };
+    const leave = (state, stack) => {
+        stack.shift();
+        return stack.shift() || 'start';
+    };
+    Object.entries(rules)
+        .filter(([state]) => !/quote/i.test(state)) // inside a string, ``` is just text
+        .forEach(([, list]) => list.unshift({ token: 'comment', regex: '```', next: enter }));
+    rules.aocComment = [
+        { token: 'comment', regex: '```', next: leave },
+        { token: 'comment', regex: '[^`]+|`' },
+    ];
+    mode.$tokenizer = new Tokenizer(rules);
+    session.bgTokenizer.setTokenizer(mode.$tokenizer);
+    session.bgTokenizer.start(0);
+}
+
+/**
+ * Splunk's search bar editor (Ace with SPL highlighting, autocomplete on Ctrl+Space), set up for multi-line
+ * solutions: Enter inserts a newline instead of submitting, Ctrl/Cmd+S calls onSave,
+ * Ctrl/Cmd+Enter calls onRun and Ctrl/Cmd+/ comments out the selected lines, as in Splunk's search
+ * bar (Ace matches the key's position, so it's Ctrl+' on Nordic keyboards).
  */
 export default function SplEditor({ value, onChange, onSave, onRun, enabled = true }) {
     const [syntax, setSyntax] = useState();
@@ -55,10 +125,41 @@ export default function SplEditor({ value, onChange, onSave, onRun, enabled = tr
             bindKey: { win: 'Ctrl-Enter', mac: 'Command-Enter' },
             exec: () => actions.current.onRun?.(),
         });
+        ace.commands.addCommand({
+            name: 'aocComment',
+            bindKey: { win: 'Ctrl-/', mac: 'Command-/' },
+            exec: (ed) => {
+                const { session } = ed;
+                const { start, end } = ed.getSelectionRange();
+                const lines = session.getLines(start.row, end.row);
+                toggleLineComments(lines).forEach((line, i) => {
+                    const row = start.row + i;
+                    session.replace({ start: { row, column: 0 }, end: { row, column: lines[i].length } }, line);
+                });
+            },
+        });
         return () => {
-            ace.commands.removeCommands(['aocSave', 'aocRun']);
+            ace.commands.removeCommands(['aocSave', 'aocRun', 'aocComment']);
         };
     }, []);
+
+    // react-search rebuilds the mode and turns autocomplete back on when the syntax loads, so this
+    // runs after its effects (a child's run first). Autocomplete stays on Ctrl+Space only.
+    useEffect(() => {
+        const ace = editor.current;
+        if (!ace) {
+            return undefined;
+        }
+        const patch = () => addCommentRule(ace.session);
+        patch();
+        ace.session.on('changeMode', patch);
+        const start = ace.commands.byName.startSplAutocomplete;
+        if (start) {
+            ace.setOptions({ enableSplLiveAutocompletion: false });
+            ace.commands.addCommand(start);
+        }
+        return () => ace.session.off('changeMode', patch);
+    }, [syntax]);
 
     // Setting `value` fires change events too (Ace removes the old text, then inserts the new), so
     // the text is read once the update is done and only passed on if it differs: an edit.
@@ -74,6 +175,7 @@ export default function SplEditor({ value, onChange, onSave, onRun, enabled = tr
 
     return (
         <Frame ref={frame}>
+            <PopupStyle />
             <Input
                 value={value}
                 onChange={handleChange}
@@ -81,7 +183,6 @@ export default function SplEditor({ value, onChange, onSave, onRun, enabled = tr
                 syntax={syntax}
                 enabled={enabled}
                 minLines={14}
-                maxLines={40}
                 showLineNumbers
                 searchAssistant
                 autoFormatPipes={false}

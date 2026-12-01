@@ -6,6 +6,7 @@ import { createURL } from '@splunk/splunk-utils/url';
 
 export const APP = 'advent-of-code';
 const MAX_JOBS = 3;
+export const MAX_ROWS = 1000;
 const POLL_MS = [200, 300, 500, 500, 1000, 2000];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -36,8 +37,8 @@ const errors = (content) => [
 export const jobURL = (sid) => createURL(`/app/${APP}/search`, { sid });
 
 /**
- * Runs `spl` and resolves with { sid, fields, rows, resultCount, runDuration }, rows holding the
- * first few results (output_mode=json_rows). Rejects with the job's error messages if it fails.
+ * Runs `spl` and resolves with { sid, fields, rows, resultCount, runDuration }, rows holding up to
+ * MAX_ROWS results (output_mode=json_rows). Rejects with the job's error messages if it fails.
  * `onStart(sid)` is called once the job is dispatched; `onQueued()` when it waits for a slot.
  */
 export function runSearch(spl, { onStart, onQueued } = {}) {
@@ -61,7 +62,7 @@ export function runSearch(spl, { onStart, onQueued } = {}) {
             error.sid = sid;
             throw error;
         }
-        const results = (await getData(sid, 'results', { output_mode: 'json_rows', count: 5 })) || {};
+        const results = (await getData(sid, 'results', { output_mode: 'json_rows', count: MAX_ROWS })) || {};
         return {
             sid,
             fields: results.fields || [],

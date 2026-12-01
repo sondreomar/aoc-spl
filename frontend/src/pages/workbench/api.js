@@ -40,11 +40,51 @@ const solutionPath = (year, day, part, variant) =>
 
 export const getSession = (force) => request('GET', 'session', { query: refresh(force) });
 export const saveToken = (token) => request('PUT', 'session', { body: { token } });
+export const deleteToken = () => request('DELETE', 'session');
+
+// Your stars per day of a year: { stars: { "1": 2, ... }, logged_in }.
+export const getStars = (year, force) => request('GET', `stars/${year}`, { query: refresh(force) });
+
+// Your stars per year: { stars: { "2024": 27, ... }, logged_in }.
+export const getEvents = (force) => request('GET', 'events', { query: refresh(force) });
 
 export const getPuzzle = (year, day, force) => request('GET', `puzzle/${year}/${day}`, { query: refresh(force) });
 
-export const getInput = (year, day) => request('GET', `input/${year}/${day}`);
-export const downloadInput = (year, day) => request('POST', `input/${year}/${day}`);
+// A downloaded input never changes, so its info and text are fetched once per page.
+const inputs = new Map(); // `${year}-${day}` -> info, once the input exists
+const inputTexts = new Map(); // `${year}-${day}` -> promise of the text
+
+export const getInput = async (year, day) => {
+    const key = `${year}-${day}`;
+    if (inputs.has(key)) {
+        return inputs.get(key);
+    }
+    const info = await request('GET', `input/${year}/${day}`);
+    if (info.exists) {
+        inputs.set(key, info);
+    }
+    return info;
+};
+export const downloadInput = async (year, day) => {
+    const info = await request('POST', `input/${year}/${day}`);
+    inputs.set(`${year}-${day}`, info);
+    return info;
+};
+export const getInputText = (year, day) => {
+    const key = `${year}-${day}`;
+    if (!inputTexts.has(key)) {
+        // No text means the input wasn't there yet (it's being downloaded): don't keep that.
+        const text = request('GET', `input/${year}/${day}`, { query: { content: '1' } }).then((d) => {
+            if (d.text == null) {
+                throw new Error('The input is not downloaded yet');
+            }
+            return d.text;
+        });
+        inputTexts.set(key, text);
+        text.catch(() => inputTexts.delete(key));
+    }
+    return inputTexts.get(key);
+};
 
 export const getExamples = (year, day) => request('GET', `examples/${year}/${day}`).then((d) => d.examples);
 export const createExample = (year, day, example) => request('POST', `examples/${year}/${day}`, { body: example });

@@ -49,3 +49,23 @@ export function useLoad(load, deps) {
 
     return { ...state, reload, setData };
 }
+
+// State kept in localStorage, for layout preferences that should survive a reload.
+export function useStoredState(key, initial) {
+    const [value, setValue] = useState(() => {
+        try {
+            const stored = window.localStorage.getItem(key);
+            return stored === null ? initial : JSON.parse(stored);
+        } catch (e) {
+            return initial;
+        }
+    });
+    useEffect(() => {
+        try {
+            window.localStorage.setItem(key, JSON.stringify(value));
+        } catch (e) {
+            // Storage can be full or disabled; the preference then lasts until the page is closed.
+        }
+    }, [key, value]);
+    return [value, setValue];
+}

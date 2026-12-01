@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { daysInYear, isUnlocked, latestDay, latestYear, years } from '../src/pages/workbench/dates.js';
-import { answerOf, countInputCalls, inputName, swapInput, verdict } from '../src/pages/workbench/spl.js';
+import { answerOf, answerProblem, countInputCalls, inputName, outputFields, outputText, swapInput, toggleLineComments, verdict } from '../src/pages/workbench/spl.js';
 
 const at = (iso) => Date.parse(iso);
 
@@ -47,20 +47,38 @@ test('swaps quoted file names and leaves look-alikes alone', () => {
     assert.equal(countInputCalls('| makeresults', 2025, 6), 0);
 });
 
-test('answer is the answer field, else the first visible field', () => {
-    assert.deepEqual(answerOf({ fields: ['_raw', 'count', 'answer'], rows: [['x', '3', '42']] }), {
-        field: 'answer',
+test('answer is the solution field, else the only value of one row of one field', () => {
+    assert.deepEqual(answerOf({ fields: ['_raw', 'count', 'solution'], rows: [['x', '3', '42']] }), {
+        field: 'solution',
         value: '42',
+        rows: [0],
     });
     assert.deepEqual(answerOf({ fields: [{ name: '_time' }, { name: 'sum(x)' }], rows: [['1', '7']] }), {
         field: 'sum(x)',
         value: '7',
+        rows: [0],
     });
-    assert.deepEqual(answerOf({ fields: ['x'], rows: [[['a', 'b']]] }), { field: 'x', value: 'a b' });
+    assert.equal(answerOf({ fields: ['x'], rows: [[['a', 'b']]] }).value, 'a b');
     assert.equal(answerOf({ fields: ['x'], rows: [] }), null);
     assert.equal(answerOf({ fields: ['_raw'], rows: [['x']] }), null);
+    assert.equal(answerOf({ fields: ['x', 'y'], rows: [['1', '2']] }), null);
+    assert.equal(answerOf({ fields: ['x'], rows: [['1'], ['2']] }), null);
+    assert.equal(answerOf({ fields: ['x'], rows: [['1']], resultCount: 1200 }), null);
 });
 
+test('several rows with solution: one value is the answer, different ones are ambiguous', () => {
+    const only = { fields: ['x', 'solution'], rows: [['1', null], ['2', ''], ['3', '6']] };
+    assert.deepEqual(answerOf(only), { field: 'solution', value: '6', rows: [2] });
+    const same = { fields: ['x', 'solution'], rows: [['1', '6'], ['2', '6 ']] };
+    assert.deepEqual(answerOf(same), { field: 'solution', value: '6', rows: [0, 1] });
+    const different = { fields: ['x', 'solution'], rows: [['1', '6'], ['2', '7'], ['3', '8']] };
+    assert.equal(answerOf(different), null);
+    assert.deepEqual(answerProblem(different), { reason: 'ambiguous', count: 3 });
+    assert.deepEqual(answerProblem({ fields: ['solution'], rows: [[null], ['']] }), { reason: 'empty' });
+    assert.deepEqual(answerProblem({ fields: ['x', 'y'], rows: [['1', '2']] }), { reason: 'shape' });
+    assert.deepEqual(answerProblem({ fields: ['x'], rows: [] }), { reason: 'none' });
+    assert.equal(answerProblem(same), null);
+});
 test('verdict compares trimmed strings, and is null without an expected answer', () => {
     assert.equal(verdict('42', ' 42 '), true);
     assert.equal(verdict(42, '42'), true);
@@ -68,4 +86,21 @@ test('verdict compares trimmed strings, and is null without an expected answer',
     assert.equal(verdict('42', null), false);
     assert.equal(verdict(null, '42'), null);
     assert.equal(verdict(' ', '42'), null);
+});
+
+test('output text shows grids as rows or as multivalue lines', () => {
+    const rows = { fields: ['_time', 'line'], rows: [['1', '#..'], ['2', '.^.']] };
+    assert.equal(outputText(rows, 'line'), '#..\n.^.');
+    const multi = { fields: [{ name: 'grid' }], rows: [[['#..', '.^.']], [['..#', 'X..']]] };
+    assert.equal(outputText(multi, 'grid'), '#..\n.^.\n\n..#\nX..');
+    assert.equal(outputText({ fields: ['x'], rows: [[null], ['a']] }, 'x'), '\na');
+    assert.equal(outputText(rows, 'missing'), '');
+    assert.deepEqual(outputFields(['_time', '_raw', 'grid', '_cd']), ['_raw', 'grid']);
+});
+
+test('comments lines like the search bar, and uncomments them when all are commented', () => {
+    assert.deepEqual(toggleLineComments(['| eval x=1', '| stats c']), ['```| eval x=1```', '```| stats c```']);
+    assert.deepEqual(toggleLineComments(['```| eval x=1```', '```| stats c```']), ['| eval x=1', '| stats c']);
+    assert.deepEqual(toggleLineComments(['```| eval x=1```', '| stats c']), ['``````| eval x=1``````', '```| stats c```']);
+    assert.deepEqual(toggleLineComments(['``` note ``` | eval x=1 ```']), [' note ``` | eval x=1 ']);
 });
