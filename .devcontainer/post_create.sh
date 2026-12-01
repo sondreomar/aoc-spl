@@ -13,4 +13,7 @@ uv pip install $(uv pip freeze | grep splunk-sdk) --target app/bin/lib
 printf "\nGet splunk token...\n"
 bash .devcontainer/get_splunk_token.sh
 
+printf "\nConfigure app...\n"
+bash .devcontainer/configure_app.sh
+
 printf "\nSetup complete!\n"

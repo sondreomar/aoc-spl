@@ -3,6 +3,7 @@
     "build": {
         "dockerfile": "Dockerfile"
     },
+    "initializeCommand": "mkdir -p \"${localEnv:HOME}/.config/aocd\"",
     "postCreateCommand": "bash .devcontainer/post_create.sh",
     "postAttachCommand": ".venv/bin/python app/bin/render_app.py",
     "mounts": [
@@ -14,6 +15,11 @@
         {
             "source": "${localEnv:HOME}/.config/gh",
             "target": "/tmp/gh-config-host",
+            "type": "bind"
+        },
+        {
+            "source": "${localEnv:HOME}/.config/aocd",
+            "target": "/opt/splunk/.config/aocd",
             "type": "bind"
         }
     ],
