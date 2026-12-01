@@ -188,6 +188,8 @@ def write_atomic(path: Path, data: bytes, mode: int = 0o644) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+    # Set explicitly: splunkd's umask would otherwise make files in the repo owner-only.
+    os.fchmod(fd, mode)
     with os.fdopen(fd, "wb") as f:
         f.write(data)
     os.replace(tmp, path)
@@ -322,7 +324,6 @@ class Workbench:
                 "A session token is the hex value of the adventofcode.com 'session' cookie",
             )
         write_atomic(self.token_file, (token + "\n").encode(), mode=0o600)
-        os.chmod(self.token_file, 0o600)
         return self.session(refresh=True)
 
     def _check(self, status: int, token: str | None) -> None:

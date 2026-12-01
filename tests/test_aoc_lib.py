@@ -423,6 +423,16 @@ def test_solution_roundtrip(wb, tmp_path):
     assert wb.read_solution(2025, 2, 1)["spl"] == "| inputaoc 2025-02.txt\n"
 
 
+def test_written_files_ignore_a_strict_umask(wb, tmp_path):
+    old = os.umask(0o077)
+    try:
+        wb.write_solution(2025, 2, 1, None, "| makeresults")
+    finally:
+        os.umask(old)
+    path = tmp_path / "repo" / "solutions" / "2025" / "02-1.spl"
+    assert oct(path.stat().st_mode & 0o777) == "0o644"
+
+
 def test_solutions_need_repo_root(app, token_file):
     (app / "local" / "aoc.conf").write_text("[paths]\nrepo_root =\n")
     with pytest.raises(AocError) as e:
