@@ -11,11 +11,13 @@ import { AOC, MONO, glow } from '../aoc';
 import SplEditor from './SplEditor';
 import { BarActions, ColumnBar, ColumnScroll, Mono, Muted, TextButton } from './layout';
 
-// The parts as the site heads them ("--- Part Two ---"): the open one bright, the other dimmed.
+// The parts as the site heads them ("--- Part Two ---"), as the editor's title: the open one
+// bright, the other dimmed.
 const PartTabs = styled.div`
     display: flex;
+    flex-wrap: wrap;
     gap: ${variables.spacingLarge};
-    padding-bottom: ${variables.spacingSmall};
+    margin-bottom: ${variables.spacingMedium};
 `;
 
 const PartTab = styled.button`
@@ -25,6 +27,7 @@ const PartTab = styled.button`
     font-family: ${MONO};
     font-weight: 300;
     font-size: inherit;
+    white-space: nowrap;
     cursor: pointer;
     color: ${AOC.text};
     opacity: 0.45;
@@ -67,10 +70,10 @@ function NewVariantModal({ open, existing, onClose, onCreate }) {
     );
 }
 
-/** The editor for one part: part tabs and actions on top, then the SPL. */
+/** The editor for one part: actions on top, then the part tabs and the SPL. */
 export default function SolutionPanel({ year, day, part, variant, onPart, onVariant, solutions, solution, runner }) {
     const [newVariant, setNewVariant] = useState(false);
-    const { text, setText, loaded, loadError, dirty, edited, revert, save, saving, saveError } = solution;
+    const { key, text, setText, loaded, loadError, dirty, edited, revert, save, saving, saveError } = solution;
 
     const variants = [
         ...new Set([
@@ -84,13 +87,6 @@ export default function SolutionPanel({ year, day, part, variant, onPart, onVari
     return (
         <>
             <ColumnBar>
-                <PartTabs role="tablist" aria-label="Part">
-                    {[1, 2].map((p) => (
-                        <PartTab key={p} type="button" role="tab" aria-selected={p === part} onClick={() => onPart(p)}>
-                            --- Part {p === 1 ? 'One' : 'Two'} ---
-                        </PartTab>
-                    ))}
-                </PartTabs>
                 <BarActions>
                     <Select
                         appearance="subtle"
@@ -126,6 +122,13 @@ export default function SolutionPanel({ year, day, part, variant, onPart, onVari
                 </BarActions>
             </ColumnBar>
             <ColumnScroll>
+                <PartTabs role="tablist" aria-label="Part">
+                    {[1, 2].map((p) => (
+                        <PartTab key={p} type="button" role="tab" aria-selected={p === part} onClick={() => onPart(p)}>
+                            --- Part {p === 1 ? 'One' : 'Two'} ---
+                        </PartTab>
+                    ))}
+                </PartTabs>
                 {loadError && <Message type="error">{loadError}</Message>}
                 {saveError && <Message type="error">{saveError}</Message>}
                 {runner.calls === 0 && (
@@ -134,7 +137,7 @@ export default function SolutionPanel({ year, day, part, variant, onPart, onVari
                     </Message>
                 )}
                 {loaded ? (
-                    <SplEditor value={text} onChange={setText} onSave={save} onRun={runner.runAll} />
+                    <SplEditor value={text} doc={key} onChange={setText} onSave={save} onRun={runner.runAll} />
                 ) : (
                     !loadError && <WaitSpinner size="medium" />
                 )}

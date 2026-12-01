@@ -44,7 +44,7 @@ remembered in the browser.
   and updates the saved searches, Ctrl+Enter (or **Run all**) runs, and Ctrl+/ comments out the
   selected lines with ```` ``` ```` as in Splunk's search bar (the key left of right Shift, Ctrl+'
   on Nordic keyboards). Ctrl+Space opens autocomplete (it doesn't pop up while typing). Unsaved
-  changes are kept while the page is open.
+  changes are kept in the browser's storage, so they survive reloads.
 - **Runs:** a card for your input and one per example, each with its latest result (✓/✗ against
   the expected answer, time, job) and the input next to its output. Your input is fetched
   automatically when you're logged in (once per day, as Advent of Code asks). **Run examples**

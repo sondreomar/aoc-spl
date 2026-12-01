@@ -89,9 +89,10 @@ function addCommentRule(session) {
  * Splunk's search bar editor (Ace with SPL highlighting, autocomplete on Ctrl+Space), set up for multi-line
  * solutions: Enter inserts a newline instead of submitting, Ctrl/Cmd+S calls onSave,
  * Ctrl/Cmd+Enter calls onRun and Ctrl/Cmd+/ comments out the selected lines, as in Splunk's search
- * bar (Ace matches the key's position, so it's Ctrl+' on Nordic keyboards).
+ * bar (Ace matches the key's position, so it's Ctrl+' on Nordic keyboards). When `doc` changes (another
+ * solution is shown), the undo history starts over, so Ctrl+Z doesn't bring back the previous text.
  */
-export default function SplEditor({ value, onChange, onSave, onRun, enabled = true }) {
+export default function SplEditor({ value, doc, onChange, onSave, onRun, enabled = true }) {
     const [syntax, setSyntax] = useState();
     const frame = useRef(null);
     const editor = useRef(null);
@@ -142,6 +143,11 @@ export default function SplEditor({ value, onChange, onSave, onRun, enabled = tr
             ace.commands.removeCommands(['aocSave', 'aocRun', 'aocComment']);
         };
     }, []);
+
+    // Input sets the new value in its own effect, which runs before this one.
+    useEffect(() => {
+        editor.current?.session.getUndoManager().reset();
+    }, [doc]);
 
     // react-search rebuilds the mode and turns autocomplete back on when the syntax loads, so this
     // runs after its effects (a child's run first). Autocomplete stays on Ctrl+Space only.

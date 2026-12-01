@@ -17,6 +17,7 @@ const Grid = styled.div`
     grid-template-columns: clamp(${MIN_SIDE}px, var(--side), calc(100% - ${MIN_MAIN}px)) auto minmax(0, 1fr);
     ${NARROW} {
         grid-template-columns: minmax(0, 1fr);
+        grid-auto-rows: max-content; /* rows fit their content instead of sharing the height */
         overflow-y: auto;
     }
 `;

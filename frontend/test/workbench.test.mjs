@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { draftKey, readDraft, writeDraft } from '../src/pages/workbench/drafts.js';
 import { daysInYear, isUnlocked, latestDay, latestYear, years } from '../src/pages/workbench/dates.js';
 import { answerOf, answerProblem, countInputCalls, inputName, outputFields, outputText, swapInput, toggleLineComments, verdict } from '../src/pages/workbench/spl.js';
 
@@ -103,4 +104,37 @@ test('comments lines like the search bar, and uncomments them when all are comme
     assert.deepEqual(toggleLineComments(['```| eval x=1```', '```| stats c```']), ['| eval x=1', '| stats c']);
     assert.deepEqual(toggleLineComments(['```| eval x=1```', '| stats c']), ['``````| eval x=1``````', '```| stats c```']);
     assert.deepEqual(toggleLineComments(['``` note ``` | eval x=1 ```']), [' note ``` | eval x=1 ']);
+});
+
+test('drafts are stored per solution and removed when they match the saved text', () => {
+    const items = new Map();
+    const storage = {
+        getItem: (k) => (items.has(k) ? items.get(k) : null),
+        setItem: (k, v) => items.set(k, v),
+        removeItem: (k) => items.delete(k),
+    };
+    const key = draftKey(2025, 6, 2, 'fast');
+    assert.equal(key, 'aoc-spl:draft:2025/6/2/fast');
+    assert.notEqual(draftKey(2025, 6, 2, ''), key);
+    writeDraft(key, '| makeresults', '| inputaoc 2025-06.txt\n', storage);
+    assert.equal(readDraft(key, storage), '| makeresults');
+    writeDraft(key, '| inputaoc 2025-06.txt\n', '| inputaoc 2025-06.txt\n', storage);
+    assert.equal(readDraft(key, storage), null);
+    writeDraft(key, 'x', 'y', storage);
+    writeDraft(key, undefined, 'y', storage);
+    assert.equal(readDraft(key, storage), null);
+});
+
+test('draft storage errors are ignored', () => {
+    const broken = {
+        getItem: () => {
+            throw new Error('disabled');
+        },
+        setItem: () => {
+            throw new Error('quota');
+        },
+    };
+    assert.equal(readDraft('k', broken), null);
+    assert.doesNotThrow(() => writeDraft('k', 'x', 'y', broken));
+    assert.equal(readDraft('k', null), null);
 });

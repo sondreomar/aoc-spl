@@ -67,8 +67,12 @@ export const ColumnBar = styled.div`
     border-bottom: 1px solid ${AOC.border};
 `;
 
-// Buttons in a ColumnBar: tabs sit on its bottom border, buttons keep some space above it.
+// Buttons in a ColumnBar: tabs sit on its bottom border, buttons keep some space above it. They
+// stay on the right, also when they wrap.
 export const BarActions = styled(Toolbar)`
+    margin-left: auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     padding-bottom: ${variables.spacingSmall};
 `;
 

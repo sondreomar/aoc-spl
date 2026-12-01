@@ -1,14 +1,17 @@
 // State shared by the editor (right column) and the runs (side panel): the solution's text and
 // the results of running it.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSolution, saveSolution } from './api';
+import { draftKey, readDraft, writeDraft } from './drafts';
 import { runSearch } from './jobs';
 import { answerOf, countInputCalls, hasExpected, inputName, solutionTemplate, swapInput, verdict } from './spl';
 
+const DRAFT_WRITE_DELAY = 500; // ms
+
 /**
- * The SPL of one solution file, with unsaved drafts kept per solution while the page is open, so
- * switching day, part or variant doesn't lose them.
+ * The SPL of one solution file, with unsaved drafts kept per solution, so switching day, part or
+ * variant doesn't lose them, and in localStorage, so reloading the page doesn't either.
  */
 export function useSolution({ year, day, part, variant, onSaved }) {
     const key = `${year}/${day}/${part}/${variant}`;
@@ -25,7 +28,21 @@ export function useSolution({ year, day, part, variant, onSaved }) {
         let active = true;
         setLoadError(null);
         getSolution(year, day, part, variant).then(
-            (spl) => active && setSaved((s) => ({ ...s, [key]: spl })),
+            (spl) => {
+                if (!active) {
+                    return;
+                }
+                // Restored in the same render as the saved text, so the editor never shows the
+                // saved text first.
+                const base = spl ?? solutionTemplate(year, day);
+                const stored = readDraft(draftKey(year, day, part, variant));
+                if (stored === base) {
+                    writeDraft(draftKey(year, day, part, variant), null); // stale
+                } else if (stored !== null) {
+                    setDrafts((d) => (key in d ? d : { ...d, [key]: stored }));
+                }
+                setSaved((s) => ({ ...s, [key]: spl }));
+            },
             (e) => active && setLoadError(e.message)
         );
         return () => {
@@ -38,19 +55,52 @@ export function useSolution({ year, day, part, variant, onSaved }) {
     const text = drafts[key] ?? onDisk ?? solutionTemplate(year, day);
     const dirty = loaded && (onDisk === null || (drafts[key] !== undefined && drafts[key] !== onDisk));
     const edited = drafts[key] !== undefined && onDisk != null && drafts[key] !== onDisk;
-    const anyDirty = Object.entries(drafts).some(([k, spl]) => spl !== saved[k]);
+
+    // Drafts are written to localStorage a moment after the last edit, and right away when the
+    // page is left or another solution is shown; they're removed as soon as they match the saved
+    // text (or the template when there's no file). Nothing is written until the solution has
+    // loaded, nor when only switching solutions, which would remove drafts written by other tabs.
+    const draft = drafts[key];
+    const base = onDisk ?? solutionTemplate(year, day);
+    const storageKey = draftKey(year, day, part, variant);
+    const pending = useRef(null); // { storageKey, text, base } not written yet
+    const timer = useRef(null);
+    const shown = useRef(null); // storage key of the loaded solution last seen
+    const flush = useCallback(() => {
+        clearTimeout(timer.current);
+        if (pending.current) {
+            const { storageKey: k, text: spl, base: b } = pending.current;
+            pending.current = null;
+            writeDraft(k, spl, b);
+        }
+    }, []);
 
     useEffect(() => {
-        if (!anyDirty) {
-            return undefined;
+        if (pending.current?.storageKey !== storageKey) {
+            flush();
         }
-        const warn = (e) => {
-            e.preventDefault();
-            e.returnValue = '';
+        if (!loaded || shown.current !== storageKey) {
+            shown.current = loaded ? storageKey : null;
+            return;
+        }
+        pending.current = { storageKey, text: draft, base };
+        if (draft === undefined || draft === base) {
+            flush();
+        } else {
+            clearTimeout(timer.current);
+            timer.current = setTimeout(flush, DRAFT_WRITE_DELAY);
+        }
+    }, [loaded, storageKey, draft, base, flush]);
+
+    useEffect(() => {
+        window.addEventListener('pagehide', flush);
+        window.addEventListener('beforeunload', flush);
+        return () => {
+            window.removeEventListener('pagehide', flush);
+            window.removeEventListener('beforeunload', flush);
+            flush();
         };
-        window.addEventListener('beforeunload', warn);
-        return () => window.removeEventListener('beforeunload', warn);
-    }, [anyDirty]);
+    }, [flush]);
 
     const setText = useCallback((spl) => setDrafts((d) => ({ ...d, [key]: spl })), [key]);
     const revert = useCallback(() => setDrafts(({ [key]: _, ...rest }) => rest), [key]);
