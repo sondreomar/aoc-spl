@@ -860,7 +860,7 @@
     "@babel/plugin-transform-react-jsx-development" "^7.29.7"
     "@babel/plugin-transform-react-pure-annotations" "^7.29.7"
 
-"@babel/runtime@^7.10.2":
+"@babel/runtime@^7.10.2", "@babel/runtime@^7.14.0", "@babel/runtime@^7.27.6":
   version "7.29.16"
   resolved "https://registry.yarnpkg.com/@babel/runtime/-/runtime-7.29.16.tgz#e91c6abc13849151d891fa8a422f44a2d30cc881"
   integrity sha512-LKBjGopxrQE0aFucNL69OyyyF143MOWUULEOftU3oCgyD35Sy84UUpVnt/sNvTb7ZmCyALSt7om+fojlW35zYQ==
@@ -1059,7 +1059,16 @@
     "@babel/preset-env" "^7.2.0"
     "@babel/preset-react" "^7.0.0"
 
-"@splunk/react-icons@^5.17.0":
+"@splunk/moment@^0.7.0":
+  version "0.7.0"
+  resolved "https://registry.yarnpkg.com/@splunk/moment/-/moment-0.7.0.tgz#f841e3395fa2d6a7fad2d3abd99361444602886b"
+  integrity sha512-cTNYeVVl+EP929oUKDTeTsFB1bsxWxF+qVg8lhbY3+EQTV7zqz0tJGHzXslyMk77RiS85IF1aqyAiSAsbUhRsg==
+  dependencies:
+    "@splunk/splunk-utils" "^3.0.0"
+    "@splunk/ui-utils" "^1.6.0"
+    lodash "^4.17.14"
+
+"@splunk/react-icons@^5.13.0", "@splunk/react-icons@^5.15.0", "@splunk/react-icons@^5.17.0":
   version "5.17.0"
   resolved "https://registry.yarnpkg.com/@splunk/react-icons/-/react-icons-5.17.0.tgz#47c310b8d4cc4460d6ca0418860084150ad56e8b"
   integrity sha512-6+1l6GUR39qvqQ0JZzFCwSBRPnN11yU/Mtt2kc8ZHYS5udOiCIeacArFYk5Su5g/IzB9VlyrJxKsIoa6Yo1uNQ==
@@ -1080,7 +1089,32 @@
     prop-types "^15.6.2"
     scriptjs "^2.5.8"
 
-"@splunk/react-ui@^5.16.0", "@splunk/react-ui@^5.18.0":
+"@splunk/react-search@^8.0.0":
+  version "8.0.0"
+  resolved "https://registry.yarnpkg.com/@splunk/react-search/-/react-search-8.0.0.tgz#8f49de7f7ae53b18f31e52279abb8f6ff034c005"
+  integrity sha512-9iET8c36IRelKNkmZV4nxlCQi7JUTExVCAa04n+M/86VLkMZzSZVvpKRJNbzxBdqTDaNqRrhZMoTYKsUHKp3bg==
+  dependencies:
+    "@splunk/moment" "^0.7.0"
+    "@splunk/react-icons" "^5.13.0"
+    "@splunk/react-time-range" "^12.1.1"
+    "@splunk/react-ui" "^5.12.0"
+    "@splunk/splunk-utils" "^4.0.0"
+    "@splunk/themes" "^1.9.0"
+    "@splunk/time-range-utils" "^3.4.1"
+    "@splunk/ui-utils" "^1.14.0"
+    ace-builds "^1.44.0"
+    lodash "^4.18.1"
+
+"@splunk/react-time-range@^12.1.1":
+  version "12.1.2"
+  resolved "https://registry.yarnpkg.com/@splunk/react-time-range/-/react-time-range-12.1.2.tgz#8853980ba163b35003d8c9f6bc558377f116a5ab"
+  integrity sha512-xbRUprjFNrxA+DQWZs8bVTiNSxoS7Xfrg+u4IGa0f2n7PeZT5jRZVyzGZPSymVscfaFbDe8H/FlMwVx4vRwB+A==
+  dependencies:
+    "@babel/runtime" "^7.27.6"
+    lodash "^4.18.1"
+    prop-types "^15.6.0"
+
+"@splunk/react-ui@^5.12.0", "@splunk/react-ui@^5.16.0", "@splunk/react-ui@^5.18.0":
   version "5.18.1"
   resolved "https://registry.yarnpkg.com/@splunk/react-ui/-/react-ui-5.18.1.tgz#3da7058ebd7ba99d140c0af28ba81e39f721b344"
   integrity sha512-WOwkvPHOt8AzHukTfmZ9qJBYUxU5QLh1FBtXk+SYmYd1ubqDtygWieY4HErCrdNHDHfhaAVq6NaOdzTYcTjATA==
@@ -1105,7 +1139,17 @@
     use-sync-external-store "^1.6.0"
     use-typed-event-listener "^3.0.0"
 
-"@splunk/splunk-utils@^4.0.1", "@splunk/splunk-utils@^4.2.0":
+"@splunk/splunk-utils@^3.0.0", "@splunk/splunk-utils@^3.3.0":
+  version "3.4.0"
+  resolved "https://registry.yarnpkg.com/@splunk/splunk-utils/-/splunk-utils-3.4.0.tgz#f0918b938c93964ed422aafbf9e8b709129a9843"
+  integrity sha512-RZDp9U+UCgS2A41zRBVvHvgMTYPsRxDv1BdKzKc78KH5xG3qwnpxwbYNoLhMhc9h0Wd+FTkL07qxj7TWbzxr2w==
+  dependencies:
+    "@splunk/ui-utils" "^1.12.0"
+    lodash "^4.17.14"
+    querystring "^0.2.1"
+    scriptjs "^2.5.8"
+
+"@splunk/splunk-utils@^4.0.0", "@splunk/splunk-utils@^4.0.1", "@splunk/splunk-utils@^4.2.0":
   version "4.2.0"
   resolved "https://registry.yarnpkg.com/@splunk/splunk-utils/-/splunk-utils-4.2.0.tgz#2f4f23523c1b0a81fb3f8c73f922d87c4416c230"
   integrity sha512-ahQlLJfVZlyHHH0ptpUYgd8LblqIMpvftMnoh6ekNOpk7EM3uYna513jIyYEqDAs0OyaJOlG58CLbND0JIzBqg==
@@ -1114,7 +1158,7 @@
     lodash "^4.18.1"
     scriptjs "^2.5.8"
 
-"@splunk/themes@^1.12.0", "@splunk/themes@^1.13.1":
+"@splunk/themes@^1.12.0", "@splunk/themes@^1.13.1", "@splunk/themes@^1.9.0":
   version "1.13.1"
   resolved "https://registry.yarnpkg.com/@splunk/themes/-/themes-1.13.1.tgz#af9726f690fbc1161eba832691d6c5a4d9e042b3"
   integrity sha512-Xx60xFM8G505eJejFuq9BRHILoGFK9NVTWcEwNgRAjl0sdVTd5PEsaWKjJu8H3YME6JxhycEOv3gA/TEupIUvQ==
@@ -1124,7 +1168,18 @@
     colorjs.io "^0.6.1"
     lodash "^4.18.1"
 
-"@splunk/ui-utils@^1.15.0":
+"@splunk/time-range-utils@^3.4.1":
+  version "3.4.1"
+  resolved "https://registry.yarnpkg.com/@splunk/time-range-utils/-/time-range-utils-3.4.1.tgz#f11f3af43ef148df90aba54463a0f31c6d11977f"
+  integrity sha512-5pgDdS7xMcGYu9gd2gNVXP4q3s3dlvky3PhbUKuR2/5KPgcfrbkozqWwbRunvqmHQxDGKYKslh50B+lmsU6mnA==
+  dependencies:
+    "@babel/runtime" "^7.14.0"
+    "@splunk/moment" "^0.7.0"
+    "@splunk/splunk-utils" "^3.3.0"
+    "@splunk/ui-utils" "^1.8.0"
+    lodash "^4.17.21"
+
+"@splunk/ui-utils@^1.12.0", "@splunk/ui-utils@^1.14.0", "@splunk/ui-utils@^1.15.0", "@splunk/ui-utils@^1.6.0", "@splunk/ui-utils@^1.8.0":
   version "1.15.0"
   resolved "https://registry.yarnpkg.com/@splunk/ui-utils/-/ui-utils-1.15.0.tgz#98db8932ed3bbb0d3a952f2fc741963a183c2fcd"
   integrity sha512-/YD3Tp5+yLRT2f2kH17ewss5aX9kOJPzVMBVTn+esuPAPQQT0Xt+ts7NuzqyOnz7J2A56MmAFioegUzXF09T9w==
@@ -1189,6 +1244,11 @@
   version "15.7.15"
   resolved "https://registry.yarnpkg.com/@types/prop-types/-/prop-types-15.7.15.tgz#e6e5a86d602beaca71ce5163fadf5f95d70931c7"
   integrity sha512-F6bEyamV9jKGAFBEmlQnesRPGOQqS2+Uwi0Em15xenOxHaf2hv6L8YCVn3rPdPJOiJfPiCnLIRyvwVaqMY3MIw==
+
+"@types/trusted-types@^2.0.7":
+  version "2.0.7"
+  resolved "https://registry.yarnpkg.com/@types/trusted-types/-/trusted-types-2.0.7.tgz#baccb07a970b91707df3a3e8ba6896c57ead2d11"
+  integrity sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==
 
 "@types/unist@^2", "@types/unist@^2.0.0":
   version "2.0.11"
@@ -1340,6 +1400,11 @@
   version "4.2.2"
   resolved "https://registry.yarnpkg.com/@xtuc/long/-/long-4.2.2.tgz#d291c6a4e97989b5c61d9acf396ae4fe133a718d"
   integrity sha512-NuHqBY1PB/D8xU6s/thBgOAiAP7HOYDQ32+BFZILJ8ivkUkAHQnWfn6WhL79Owj1qmUnoN/YPhktdIoucipkAQ==
+
+ace-builds@^1.44.0:
+  version "1.45.2"
+  resolved "https://registry.yarnpkg.com/ace-builds/-/ace-builds-1.45.2.tgz#3c1721d1b6a5e8253d91a0c12b682dd0db5fb015"
+  integrity sha512-a0IADaETGBnBW5CIkniUJn7F+NyTuHWKqlv1A8FXaMmFflJsMGnU3TzkiyslInqIZ3odfcVKOdXBGIKBefzFDA==
 
 acorn@^8.15.0:
   version "8.19.0"
@@ -1667,6 +1732,13 @@ diff@^8.0.4:
   version "8.0.4"
   resolved "https://registry.yarnpkg.com/diff/-/diff-8.0.4.tgz#4f5baf3188b9b2431117b962eb20ba330fadf696"
   integrity sha512-DPi0FmjiSU5EvQV0++GFDOJ9ASQUVFh5kD+OzOnYdi7n3Wpm9hWWGfB/O2blfHcMVTL5WkQXSnRiK9makhrcnw==
+
+dompurify@^3:
+  version "3.5.0"
+  resolved "https://registry.yarnpkg.com/dompurify/-/dompurify-3.5.0.tgz#4df6b4440b60c8ce3de64d743a11aef9fd4a2891"
+  integrity sha512-LYC0ZkE8P1V42JsRYTwMdme/2ET8SpOc5AA2eOFjP/IadvRd2fwiT4TVz5vkfy0XUx12aS2UaRkTnfVPNOv9vw==
+  optionalDependencies:
+    "@types/trusted-types" "^2.0.7"
 
 dunder-proto@^1.0.1:
   version "1.0.1"
@@ -2044,7 +2116,7 @@ lodash.debounce@^4.0.8:
   resolved "https://registry.yarnpkg.com/lodash.debounce/-/lodash.debounce-4.0.8.tgz#82d79bff30a67c4005ffd5e2515300ad9ca4d7af"
   integrity sha512-FT1yDzDYEoYWhnSGnpE/4Kj1fLZkDFyqRb7fNt6FdYOSxlUWAtp42Eh6Wb0rGIv/m9Bgo7x4GhQbm5Ys4SG5ow==
 
-lodash@^4.18.1:
+lodash@^4.17.14, lodash@^4.17.21, lodash@^4.18.1:
   version "4.18.1"
   resolved "https://registry.yarnpkg.com/lodash/-/lodash-4.18.1.tgz#ff2b66c1f6326d59513de2407bf881439812771c"
   integrity sha512-dMInicTPVE8d1e5otfwmmjlxkZoUpiVLwyeTdUsi/Caj/gfzzblBcCE5sRHV/AsjuCmxWrte2TNGSYuCeCq+0Q==
@@ -2585,7 +2657,7 @@ postcss-value-parser@^4.0.2:
   resolved "https://registry.yarnpkg.com/postcss-value-parser/-/postcss-value-parser-4.2.0.tgz#723c09920836ba6d3e5af019f92bc0971c02e514"
   integrity sha512-1NNCs6uurfkVbeXG4S8JFT9t19m45ICnif8zWLd5oPSZ50QnwMfK+H3jv408d4jw/7Bttv5axS5IiHoLaVNHeQ==
 
-prop-types@^15.0.0, prop-types@^15.6.2, prop-types@^15.8.0:
+prop-types@^15.0.0, prop-types@^15.6.0, prop-types@^15.6.2, prop-types@^15.8.0:
   version "15.8.1"
   resolved "https://registry.yarnpkg.com/prop-types/-/prop-types-15.8.1.tgz#67d87bf1a694f48435cf332c24af10214a3140b5"
   integrity sha512-oj87CgZICdulUohogVAR7AjlC0327U4el4L6eAvOqCeudMDVU0NThNaV+b9Df4dXgSP1gXMTnPdhfe/2qDH5cg==
@@ -2611,6 +2683,11 @@ qs@^6.4.0:
   dependencies:
     es-define-property "^1.0.1"
     side-channel "^1.1.1"
+
+querystring@^0.2.1:
+  version "0.2.1"
+  resolved "https://registry.yarnpkg.com/querystring/-/querystring-0.2.1.tgz#40d77615bb09d16902a85c3e38aa8b5ed761c2dd"
+  integrity sha512-wkvS7mL/JMugcup3/rMitHmd9ecIGd2lhFhK9N3UUQ450h66d1r3Y9nvXzQAW1Lq+wyx61k/1pfKS5KuKiyEbg==
 
 raw-body@~1.1.0:
   version "1.1.7"
