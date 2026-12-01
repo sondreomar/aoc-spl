@@ -1,10 +1,5 @@
-#!/bin/zsh
-
-printf "\nInstalling Powerlevel10k...\n"
-git clone --depth=1 https://github.com/romkatv/powerlevel10k.git $SPLUNK_HOME/powerlevel10k
-$SPLUNK_HOME/powerlevel10k/gitstatus/install
-cp .devcontainer/.p10k.zsh $SPLUNK_HOME/.p10k.zsh
-cp .devcontainer/.zshrc $SPLUNK_HOME/.zshrc
+#!/bin/bash
+set -e
 
 printf "\nSetup GitHub CLI config...\n"
 mkdir -p $SPLUNK_HOME/.config/gh
