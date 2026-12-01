@@ -1,4 +1,4 @@
 <?xml version="1.0"?>
 <view template="advent-of-code:/templates/page.html" type="html" isDashboard="False">
-    <label>Workbench</label>
+    <label>Advent of Code</label>
 </view>
