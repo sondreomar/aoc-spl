@@ -303,6 +303,13 @@ def test_save_token(wb, transport, token_file):
     assert oct(token_file.stat().st_mode & 0o777) == "0o600"
 
 
+def test_delete_token_signs_out(wb, transport, token_file):
+    logged_in(token_file)
+    assert wb.delete_token()["status"] == "missing"
+    assert not token_file.exists()
+    assert wb.delete_token()["status"] == "missing"
+
+
 def test_save_token_rejects_garbage(wb):
     with pytest.raises(AocError):
         wb.save_token("not a token")
@@ -324,6 +331,8 @@ def test_download_input_once(wb, transport, token_file, app):
     assert (app / "aoc" / "inputs" / "2025-01.txt").read_text() == "L1\nR2\n"
     assert wb.download_input(2025, 1)["downloaded"] is False
     assert len(transport.requests) == 1
+    assert "text" not in wb.input_info(2025, 1)
+    assert wb.input_info(2025, 1, content=True)["text"] == "L1\nR2\n"
 
 
 def test_download_input_needs_a_token(wb, transport):
@@ -492,3 +501,44 @@ def test_leaderboard_id_is_validated(wb, token_file):
     logged_in(token_file)
     with pytest.raises(AocError):
         wb.leaderboard(2025, "../x")
+
+
+# --- Stars ---
+
+CALENDAR = """
+<a aria-label="Day 1, two stars" href="/2024/day/1" class="calendar-day1 calendar-verycomplete">
+<a aria-label="Day 2, one star" href="/2024/day/2" class="calendar-day2 calendar-complete">
+<a aria-label="Day 3" href="/2024/day/3" class="calendar-day3">
+"""
+
+
+def test_stars_from_the_calendar(wb, transport, token_file):
+    logged_in(token_file)
+    transport.responses["/2024"] = (200, CALENDAR)
+    assert wb.stars(2024) == {"stars": {"1": 2, "2": 1}, "logged_in": True}
+    wb.stars(2024)
+    assert len(transport.requests) == 1  # cached
+    wb.stars(2024, refresh=True)
+    assert len(transport.requests) == 2
+
+
+def test_stars_logged_out(wb, transport):
+    assert wb.stars(2024) == {"stars": {}, "logged_in": False}
+    assert transport.requests == []
+
+
+EVENTS = """
+<div class="eventlist-event"><a href="/">[2026]</a>          </div>
+<div class="eventlist-event"><a href="/2025">[2025]</a> <span class="star-count">24*</span> <span class="quiet">/ 24*</span></div>
+<div class="eventlist-event"><a href="/2024">[2024]</a> <span class="star-count">27*</span> <span class="quiet">/ 50*</span></div>
+<div class="eventlist-event"><a href="/2023">[2023]</a>          </div>
+"""
+
+
+def test_stars_per_year_from_the_events_page(wb, transport, token_file, clock):
+    logged_in(token_file)
+    year = wb.now().year if wb.now().month == 12 else wb.now().year - 1
+    transport.responses[f"/{year}/events"] = (200, EVENTS)
+    assert wb.events() == {"stars": {"2024": 27, "2025": 24}, "logged_in": True}
+    wb.events()
+    assert len(transport.requests) == 1  # cached

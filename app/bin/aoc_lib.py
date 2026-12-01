@@ -35,6 +35,7 @@ LEADERBOARD_MAX_AGE = (
     15 * 60
 )  # Advent of Code asks for at most one request per 15 minutes.
 SESSION_MAX_AGE = 10 * 60
+CALENDAR_MAX_AGE = 15 * 60
 MAX_EXAMPLES = 99
 
 TOKEN_RE = re.compile(r"^[0-9a-f]{32,256}$")
@@ -140,6 +141,26 @@ def parse_user(page: str) -> dict | None:
     )
     name = html.unescape(re.sub(r"<[^>]+>", "", name)).strip()
     return {"name": name, "stars": int(stars.group(1)) if stars else None}
+
+
+DAY_STARS_RE = re.compile(r'aria-label="Day (\d+)(?:, (one|two) stars?)?"')
+
+
+def parse_calendar(page: str) -> dict:
+    """Stars per day from a year's calendar page: {day: 1 or 2}, days without stars left out."""
+    return {
+        int(day): 1 if count == "one" else 2
+        for day, count in DAY_STARS_RE.findall(page)
+        if count
+    }
+
+
+EVENT_STARS_RE = re.compile(r'\[(\d{4})\]</a>\s*<span class="star-count">(\d+)\*</span>')
+
+
+def parse_events(page: str) -> dict:
+    """Stars per year from the events page: {year: stars}, years without stars left out."""
+    return {int(year): int(stars) for year, stars in EVENT_STARS_RE.findall(page)}
 
 
 def parse_puzzle(page: str) -> dict:
@@ -326,6 +347,11 @@ class Workbench:
         write_atomic(self.token_file, (token + "\n").encode(), mode=0o600)
         return self.session(refresh=True)
 
+    def delete_token(self) -> dict:
+        """Signs out: removes the token file (other tools reading it are signed out too)."""
+        self.token_file.unlink(missing_ok=True)
+        return self.session()
+
     def _check(self, status: int, token: str | None) -> None:
         """Raises unless status is 200. adventofcode.com answers an unknown session cookie with a bare
         500 (and the input with 400, or a redirect to log in), so with a token those mean expired."""
@@ -402,18 +428,57 @@ class Workbench:
             fetched=self._fetched(path),
         )
 
-    def input_info(self, year: int, day: int) -> dict:
+    def stars(self, year: int, refresh: bool = False) -> dict:
+        """Your stars per day of a year, from its calendar page (cached for CALENDAR_MAX_AGE)."""
+        check_day(year, 1, self.now())
+        token = self.usable_token()
+        if not token:
+            return {"stars": {}, "logged_in": False}
+        path = self.cache / f"calendar-{year}.html"
+
+        def fetch() -> bytes:
+            status, body = self._request("GET", f"/{year}", token)
+            self._check(status, token)
+            return body
+
+        page = self._cached(path, CALENDAR_MAX_AGE, fetch, force=refresh).decode("utf-8", "replace")
+        stars = parse_calendar(page)
+        return {"stars": {str(day): n for day, n in sorted(stars.items())}, "logged_in": True}
+
+    def events(self, refresh: bool = False) -> dict:
+        """Your stars per year, from the events page (cached for CALENDAR_MAX_AGE)."""
+        token = self.usable_token()
+        if not token:
+            return {"stars": {}, "logged_in": False}
+        now = self.now()
+        year = now.year if now.month == 12 else now.year - 1
+        path = self.cache / "events.html"
+
+        def fetch() -> bytes:
+            status, body = self._request("GET", f"/{year}/events", token)
+            self._check(status, token)
+            return body
+
+        page = self._cached(path, CALENDAR_MAX_AGE, fetch, force=refresh).decode("utf-8", "replace")
+        stars = parse_events(page)
+        return {"stars": {str(y): n for y, n in sorted(stars.items())}, "logged_in": True}
+
+    def input_info(self, year: int, day: int, content: bool = False) -> dict:
+        """The input's name and size, and with `content` its text."""
         check_day(year, day, self.now())
         path = self.inputs / input_name(year, day)
         if not path.exists():
             return {"exists": False, "name": path.name}
         text = path.read_text()
-        return {
+        info = {
             "exists": True,
             "name": path.name,
             "bytes": len(text.encode()),
             "lines": len(text.splitlines()),
         }
+        if content:
+            info["text"] = text
+        return info
 
     def download_input(self, year: int, day: int) -> dict:
         """Downloads the input once; Advent of Code asks tools not to fetch it again."""

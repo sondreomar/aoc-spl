@@ -151,14 +151,29 @@ def put_session(req):
     return req.workbench.save_token(str(req.body().get("token", "")))
 
 
+@route("DELETE", "session")
+def delete_session(req):
+    return req.workbench.delete_token()
+
+
 @route("GET", f"puzzle/{YEAR}/{DAY}")
 def get_puzzle(req, year, day):
     return req.workbench.puzzle(year, day, refresh=req.flag("refresh"))
 
 
+@route("GET", "events")
+def get_events(req):
+    return req.workbench.events(refresh=req.flag("refresh"))
+
+
+@route("GET", f"stars/{YEAR}")
+def get_stars(req, year):
+    return req.workbench.stars(year, refresh=req.flag("refresh"))
+
+
 @route("GET", f"input/{YEAR}/{DAY}")
 def get_input(req, year, day):
-    return req.workbench.input_info(year, day)
+    return req.workbench.input_info(year, day, content=req.flag("content"))
 
 
 @route("POST", f"input/{YEAR}/{DAY}")
