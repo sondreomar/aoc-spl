@@ -1,0 +1,12 @@
+| inputaoc 2026-01.txt
+
+``` find top 3 most common ids ```
+| stats c by _raw
+| sort 3 - c
+
+``` multiply the ids together ```
+| stats values(_raw) as ids
+| eval solution = 1
+| foreach mode=multivalue ids [
+    | eval solution = solution * '<<ITEM>>'
+]
