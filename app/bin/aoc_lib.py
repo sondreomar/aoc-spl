@@ -170,7 +170,8 @@ def parse_calendar(page: str) -> dict:
     }
 
 
-EVENT_STARS_RE = re.compile(r'\[(\d{4})\]</a>\s*<span class="star-count">(\d+)\*</span>')
+# The current year's count is padded, like "<span class="star-count"> 2*</span>".
+EVENT_STARS_RE = re.compile(r'\[(\d{4})\]</a>\s*<span class="star-count">\s*(\d+)\*</span>')
 
 
 def parse_events(page: str) -> dict:

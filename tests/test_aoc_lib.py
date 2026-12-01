@@ -528,7 +528,7 @@ def test_stars_logged_out(wb, transport):
 
 
 EVENTS = """
-<div class="eventlist-event"><a href="/">[2026]</a>          </div>
+<div class="eventlist-event"><a href="/">[2026]</a> <span class="star-count"> 2*</span> <span class="quiet">/ 24*</span></div>
 <div class="eventlist-event"><a href="/2025">[2025]</a> <span class="star-count">24*</span> <span class="quiet">/ 24*</span></div>
 <div class="eventlist-event"><a href="/2024">[2024]</a> <span class="star-count">27*</span> <span class="quiet">/ 50*</span></div>
 <div class="eventlist-event"><a href="/2023">[2023]</a>          </div>
@@ -539,6 +539,6 @@ def test_stars_per_year_from_the_events_page(wb, transport, token_file, clock):
     logged_in(token_file)
     year = wb.now().year if wb.now().month == 12 else wb.now().year - 1
     transport.responses[f"/{year}/events"] = (200, EVENTS)
-    assert wb.events() == {"stars": {"2024": 27, "2025": 24}, "logged_in": True}
+    assert wb.events() == {"stars": {"2024": 27, "2025": 24, "2026": 2}, "logged_in": True}
     wb.events()
     assert len(transport.requests) == 1  # cached
