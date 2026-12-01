@@ -20,3 +20,10 @@ at <http://localhost:8000> on the **Workbench** page.
   sets the first two.
 - **Advent of Code login:** put your `session` cookie in `~/.config/aocd/token` on the host; the
   directory is mounted into the container.
+- **Backend:** `app/bin/aoc_rest.py` serves `/services/aoc/*` (Splunk Web:
+  `/splunkd/__raw/services/aoc/*`) and talks to adventofcode.com; the logic is in
+  `app/bin/aoc_lib.py`. Splunk keeps the handler process running, so restart Splunk
+  (`/opt/splunk/bin/splunk restart`) after changing either file or `restmap.conf`. Errors are
+  logged to `/opt/splunk/var/log/splunk/aoc_rest.log`.
+- **Tests:** `uv run pytest`.
+

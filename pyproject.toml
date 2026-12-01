@@ -6,3 +6,7 @@ dependencies = ["jinja2==3.1.6", "splunk-sdk==2.1.1"]
 
 [dependency-groups]
 dev = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["app/bin"]
