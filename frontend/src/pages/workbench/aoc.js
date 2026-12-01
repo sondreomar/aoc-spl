@@ -16,6 +16,8 @@ export const AOC = {
     linkHover: '#99ff99',
     green: '#00cc00',
     gold: '#ffff66',
+    red: '#e05050',
+    redHover: '#ff8080',
 };
 
 export const MONO = '"Source Code Pro", Menlo, Consolas, monospace';

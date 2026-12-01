@@ -800,7 +800,7 @@ function ExampleCard({ year, day, part, example, target, result, text, onRun, on
         <Dropdown toggle={<TextButton label="..." aria-label="More actions" />}>
             <Menu>
                 <Menu.Item onClick={remove} disabled={busy}>
-                    Delete example
+                    <span style={{ color: AOC.red }}>Delete example</span>
                 </Menu.Item>
             </Menu>
         </Dropdown>

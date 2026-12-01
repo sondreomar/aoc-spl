@@ -126,25 +126,29 @@ const Bracketed = styled.button`
     ${(p) =>
         p.$danger &&
         `
-        color: #e05050;
-        &:hover:not(:disabled), &:focus-visible { color: #ff8080; }
+        color: ${AOC.red};
+        &:hover:not(:disabled), &:focus-visible { color: ${AOC.redHover}; }
+    `}
+    ${(p) =>
+        p.$quiet &&
+        `
+        &, &:disabled { color: ${AOC.text}; opacity: 0.5; }
     `}
     ${(p) =>
         p.$solid &&
         `
         padding: 2px 6px;
         background: ${AOC.code};
-        border: 1px solid ${AOC.border};
     `}
 `;
 
 /**
  * An action as on adventofcode.com: green text in brackets, like its [Calendar] links.
- * `primary` glows (the main action), `danger` is red, `solid` gets a box (to sit on top of text).
+ * `primary` glows (the main action), `danger` is red, `quiet` is grey, `solid` gets a background (to sit on top of text).
  * Forwards its ref, so it can be a Dropdown toggle.
  */
-export const TextButton = React.forwardRef(({ label, primary, danger, solid, isMenu, ...props }, ref) => (
-    <Bracketed type="button" ref={ref} $primary={primary} $danger={danger} $solid={solid} {...props}>
+export const TextButton = React.forwardRef(({ label, primary, danger, quiet, solid, isMenu, ...props }, ref) => (
+    <Bracketed type="button" ref={ref} $primary={primary} $danger={danger} $quiet={quiet} $solid={solid} {...props}>
         [{label}
         {isMenu && ' ▾'}]
     </Bracketed>

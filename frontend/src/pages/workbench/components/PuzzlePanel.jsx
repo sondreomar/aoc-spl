@@ -3,7 +3,7 @@ import styled, { css } from 'styled-components';
 import Message from '@splunk/react-ui/Message';
 import WaitSpinner from '@splunk/react-ui/WaitSpinner';
 import { variables } from '@splunk/themes';
-import { createExample, deleteExample } from '../api';
+import { createExample } from '../api';
 import FoldCard from './FoldCard';
 import { PUZZLE_ATTR } from './RunsPanel';
 import { AOC, MONO, glow } from '../aoc';
@@ -129,7 +129,7 @@ const trimEnd = (text) => text.replace(/\n+$/, '');
 
 /**
  * While the pointer is over a code block, a button on its top right adds the block as an example,
- * or, if an example already has that text, names it and removes it.
+ * or, if an example already has that text, names it (greyed out: its card can delete it).
  */
 function useCodeBlockButton({ year, day, examples }) {
     const wrapper = useRef(null);
@@ -152,17 +152,12 @@ function useCodeBlockButton({ year, day, examples }) {
     };
 
     const existing = hovered && (examples.data || []).find((x) => trimEnd(x.input) === hovered.text);
-    const toggle = async () => {
+    const add = async () => {
         setBusy(true);
         setError(null);
         try {
-            if (existing) {
-                await deleteExample(year, day, existing.n);
-                examples.setData((list) => (list || []).filter((x) => x.n !== existing.n));
-            } else {
-                const example = await createExample(year, day, { input: hovered.text, part1: null, part2: null });
-                examples.setData((list) => [...(list || []), example].sort((a, b) => a.n - b.n));
-            }
+            const example = await createExample(year, day, { input: hovered.text, part1: null, part2: null });
+            examples.setData((list) => [...(list || []), example].sort((a, b) => a.n - b.n));
         } catch (err) {
             setError(err.message);
         } finally {
@@ -173,11 +168,13 @@ function useCodeBlockButton({ year, day, examples }) {
     const button = hovered && examples.data && (
         <BlockButton data-block-button style={{ top: hovered.top, right: hovered.right }}>
             <TextButton
-                solid primary={!existing}
-                label={existing ? `Example ${existing.n} ✕` : '+ Add as example'}
-                title={existing ? `Remove Example ${existing.n} from the examples` : 'Add this code block as an example'}
-                disabled={busy}
-                onClick={toggle}
+                solid
+                primary={!existing}
+                quiet={!!existing}
+                label={existing ? `Example ${existing.n}` : '+ Add as example'}
+                title={existing ? `Already Example ${existing.n}` : 'Add this code block as an example'}
+                disabled={busy || !!existing}
+                onClick={add}
             />
         </BlockButton>
     );
