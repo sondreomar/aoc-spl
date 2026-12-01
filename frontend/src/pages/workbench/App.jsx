@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import styled, { createGlobalStyle } from 'styled-components';
 import { downloadInput, getAnswers, getEvents, getExamples, getInput, getPuzzle, getSession, getSolutions, getStars } from './api';
 import { AOC, AocFonts, MONO } from './aoc';
-import { daysInYear, FIRST_YEAR, isUnlocked, latestDay, latestYear } from './dates';
+import { dayToOpen, daysInYear, FIRST_YEAR, isUnlocked, latestDay, latestYear, partToOpen, todayIn } from './dates';
 import { useLoad, useStoredState, useUrlState } from './hooks';
 import { cleanArticle } from './puzzle';
 import Header from './components/Header';
@@ -150,31 +150,12 @@ export default function App() {
     const part = Number(partParam);
     const [variant, setVariant] = useUrlState('variant', '', isVariant);
 
-    const setDay = useCallback(
-        (d) => {
-            setDayParam(String(d));
-            setVariant('');
-        },
-        [setDayParam, setVariant]
-    );
-    const setYear = useCallback(
-        (y) => {
-            setYearParam(String(y));
-            setDayParam(String(latestDay(y)));
-            setVariant('');
-        },
-        [setYearParam, setDayParam, setVariant]
-    );
-    const setPart = useCallback(
-        (p) => {
-            setPartParam(String(p));
-            setVariant('');
-        },
-        [setPartParam, setVariant]
-    );
-
     const session = useLoad((force) => getSession(force), []);
-    const puzzle = useLoad((force) => getPuzzle(year, day, force), [year, day]);
+    // Tagged with its day, to tell it from the previous day's while the new one loads.
+    const puzzle = useLoad(
+        (force) => getPuzzle(year, day, force).then((data) => ({ ...data, key: `${year}-${day}` })),
+        [year, day]
+    );
     const input = useLoad(() => getInput(year, day), [year, day]);
     const examples = useLoad(() => getExamples(year, day), [year, day]);
     const solutions = useLoad(() => getSolutions(year), [year]);
@@ -230,10 +211,76 @@ export default function App() {
     // The calendar is cached for a while; the puzzle's answers are fresher for the current day.
     const stars = useMemo(() => {
         const byDay = { ...(starsLoad.data?.stars || {}) };
-        const answered = (puzzle.data?.answers || []).length;
+        const answered = puzzle.data?.key === `${year}-${day}` ? (puzzle.data.answers || []).length : 0;
         byDay[day] = Math.max(byDay[day] || 0, answered);
         return byDay;
-    }, [starsLoad.data, puzzle.data, day]);
+    }, [starsLoad.data, puzzle.data, year, day]);
+
+    // Opening a day shows its first unsolved part (part two once both are solved): picked from the
+    // calendar's stars right away, then from the puzzle's answers once it's in.
+    const partFor = useRef(new URLSearchParams(window.location.search).has('part') ? null : `${year}-${day}`);
+    useEffect(() => {
+        if (puzzle.data && puzzle.data.key === partFor.current) {
+            partFor.current = null;
+            setPartParam(String(partToOpen(puzzle.data.answers?.length)));
+        } else if (puzzle.error && !puzzle.loading) {
+            partFor.current = null;
+        }
+    }, [puzzle.data, puzzle.error, puzzle.loading, setPartParam]);
+    const openDay = useCallback(
+        (y, d, dayStars) => {
+            setYearParam(String(y));
+            setDayParam(String(d));
+            setPartParam(String(partToOpen(dayStars)));
+            setVariant('');
+            partFor.current = `${y}-${d}`;
+        },
+        [setYearParam, setDayParam, setPartParam, setVariant]
+    );
+    const setDay = useCallback((d) => openDay(year, Number(d), stars[d]), [openDay, year, stars]);
+
+    // Picking a year opens today's day, else the first with one star, else the first with none,
+    // else the newest. The year's stars are only fetched when its total doesn't settle it.
+    const [pendingYear, setPendingYear] = useState(null);
+    const yearRequest = useRef(0);
+    const setYear = useCallback(
+        async (value) => {
+            const y = Number(value);
+            const mine = ++yearRequest.current;
+            // undefined: not known yet; null: no stars to go by (logged out).
+            let total;
+            if (events.data) {
+                total = events.data.logged_in ? Number(events.data.stars?.[y] || 0) : null;
+            }
+            let byDay = null;
+            if (total === 0 && !todayIn(y)) {
+                byDay = {};
+            } else if (total !== null && total !== daysInYear(y) * 2 && !todayIn(y)) {
+                setPendingYear(y);
+                try {
+                    const data = await getStars(y);
+                    byDay = data.logged_in ? data.stars : null;
+                } catch (e) {
+                    // Without the calendar, the newest day opens.
+                }
+                if (mine !== yearRequest.current) {
+                    return;
+                }
+            }
+            setPendingYear(null);
+            const d = dayToOpen(y, byDay);
+            openDay(y, d, byDay?.[d]);
+        },
+        [events.data, openDay]
+    );
+    const setPart = useCallback(
+        (p) => {
+            partFor.current = null;
+            setPartParam(String(p));
+            setVariant('');
+        },
+        [setPartParam, setVariant]
+    );
 
     const articles = useMemo(() => {
         const pageURL = `https://adventofcode.com/${year}/day/${day}`;
@@ -268,6 +315,7 @@ export default function App() {
             <AocFonts />
             <Header
                 year={year}
+                pendingYear={pendingYear}
                 day={day}
                 onYear={setYear}
                 onDay={setDay}

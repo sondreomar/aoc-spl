@@ -242,7 +242,17 @@ function SessionStatus({ session, onTokenSaved, yearStars }) {
     );
 }
 
-export default function Header({ year, day, onYear, onDay, stars = {}, yearStars = {}, session, onTokenSaved }) {
+export default function Header({
+    year,
+    pendingYear,
+    day,
+    onYear,
+    onDay,
+    stars = {},
+    yearStars = {},
+    session,
+    onTokenSaved,
+}) {
     const days = daysInYear(year);
     const unlocked = (d) => isUnlocked(year, d);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -259,7 +269,7 @@ export default function Header({ year, day, onYear, onDay, stars = {}, yearStars
             </Brand>
             <Select
                 appearance="subtle"
-                value={year}
+                value={pendingYear ?? year}
                 onChange={(e, { value }) => onYear(value)}
                 aria-label="Year"
             >

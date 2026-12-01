@@ -34,4 +34,34 @@ export function latestDay(year, now = Date.now()) {
     return 1;
 }
 
+// Today's day of `year`'s event in Advent of Code's time zone, or null if it isn't one.
+export function todayIn(year, now = Date.now()) {
+    const date = new Date(now - UNLOCK_UTC_HOUR * 3600 * 1000);
+    const day = date.getUTCDate();
+    const on = date.getUTCFullYear() === year && date.getUTCMonth() === 11 && day <= daysInYear(year);
+    return on ? day : null;
+}
+
+// The day to open when picking `year`: today, else the first half-solved day, else the first
+// unsolved one, else the newest. `stars` is { day: count } (null when unknown).
+export function dayToOpen(year, stars, now = Date.now()) {
+    const today = todayIn(year, now);
+    if (today) {
+        return today;
+    }
+    const last = latestDay(year, now);
+    if (stars) {
+        const days = Array.from({ length: last }, (_, i) => i + 1);
+        const count = (d) => Number(stars[d] || 0);
+        const day = days.find((d) => count(d) === 1) || days.find((d) => count(d) === 0);
+        if (day) {
+            return day;
+        }
+    }
+    return last;
+}
+
+// The part to open on a day with `stars`: the first unsolved one, or part two when both are.
+export const partToOpen = (stars) => (Number(stars || 0) >= 1 ? 2 : 1);
+
 export const pad = (day) => String(day).padStart(2, '0');

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { draftKey, readDraft, writeDraft } from '../src/pages/workbench/drafts.js';
 import { blockReason, boundsText, formatWait, knownWrong } from '../src/pages/workbench/guesses.js';
-import { daysInYear, isUnlocked, latestDay, latestYear, years } from '../src/pages/workbench/dates.js';
+import { dayToOpen, daysInYear, isUnlocked, latestDay, latestYear, partToOpen, years } from '../src/pages/workbench/dates.js';
 import { answerOf, answerProblem, countInputCalls, inputName, outputFields, outputText, swapInput, toggleLineComments, verdict } from '../src/pages/workbench/spl.js';
 
 const at = (iso) => Date.parse(iso);
@@ -20,6 +20,21 @@ test('latest year and day', () => {
     assert.equal(latestDay(2025, at('2026-01-01T00:00:00Z')), 12);
     assert.deepEqual(years(at('2016-12-01T05:00:00Z')), [2016, 2015]);
     assert.equal(daysInYear(2024), 25);
+});
+
+test('picking a year opens today, else the first half-solved, unsolved or newest day', () => {
+    const now = at('2026-12-03T06:00:00Z');
+    assert.equal(dayToOpen(2026, { 1: 2, 2: 1 }, now), 3);
+    assert.equal(dayToOpen(2026, {}, at('2026-12-26T06:00:00Z')), 1);
+    assert.equal(dayToOpen(2024, { 1: 2, 2: 2, 3: 0, 5: 1 }, now), 5);
+    assert.equal(dayToOpen(2024, { 1: 2, 2: 2 }, now), 3);
+    const allSolved = Object.fromEntries(Array.from({ length: 25 }, (_, i) => [i + 1, 2]));
+    assert.equal(dayToOpen(2024, allSolved, now), 25);
+    assert.equal(dayToOpen(2024, null, now), 25);
+});
+
+test('a day opens on its first unsolved part, or part two when solved', () => {
+    assert.deepEqual([0, 1, 2, undefined].map(partToOpen), [1, 2, 2, 1]);
 });
 
 test('swaps the current day in every inputaoc call, keeping options', () => {
