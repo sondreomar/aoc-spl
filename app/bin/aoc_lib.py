@@ -18,6 +18,7 @@ import re
 import subprocess
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Callable, Optional
@@ -37,6 +38,8 @@ LEADERBOARD_MAX_AGE = (
 SESSION_MAX_AGE = 10 * 60
 CALENDAR_MAX_AGE = 15 * 60
 MAX_EXAMPLES = 99
+MAX_ANSWER = 100  # characters
+WRONG_WAIT = 60  # Seconds Advent of Code makes you wait after a wrong answer, at least.
 
 TOKEN_RE = re.compile(r"^[0-9a-f]{32,256}$")
 VARIANT_RE = re.compile(r"^[a-z0-9]+$")
@@ -126,6 +129,18 @@ def read_conf(app_dir: Path) -> dict:
     return {s: {k: v.strip() for k, v in parser.items(s)} for s in parser.sections()}
 
 
+def site_url(conf: dict) -> str:
+    """[aoc] base_url (a fake server for development), else adventofcode.com."""
+    return (conf.get("aoc", {}).get("base_url") or BASE_URL).rstrip("/")
+
+
+def data_dir(app_dir: Path, conf: dict | None = None) -> Path:
+    """Where inputs, caches and guesses live: app/aoc, or app/aoc/fake when base_url isn't
+    adventofcode.com, so a fake server's data never mixes with the real data."""
+    conf = read_conf(app_dir) if conf is None else conf
+    return app_dir / "aoc" / ("fake" if site_url(conf) != BASE_URL else "")
+
+
 def parse_user(page: str) -> dict | None:
     """The logged-in user from the page header, or None when the page was served logged out."""
     m = USER_RE.search(page)
@@ -172,6 +187,60 @@ def parse_puzzle(page: str) -> dict:
         "answers": [html.unescape(a) for a in ANSWER_RE.findall(page)],
         "user": parse_user(page),
     }
+
+
+REPLY_RE = re.compile(r"<main>.*?<article[^>]*>(.*?)</article>", re.DOTALL)
+RETURN_LINK_RE = re.compile(r"<a [^>]*>\s*\[[^\]<]*\]\s*</a>", re.DOTALL)
+NUMBER_WORDS = {
+    "a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+    "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+}
+UNIT_SECONDS = {"s": 1, "m": 60, "h": 3600}
+WAIT_RE = re.compile(r"wait (\w+) (second|minute|hour)s?")
+LEFT_RE = re.compile(r"you have ((?:\d+\s*[hms]\s*)+) left to wait")
+
+
+def plain_text(fragment: str) -> str:
+    """Text of an HTML fragment on one line, without links like [Return to Day 1]."""
+    text = re.sub(r"<[^>]+>", "", RETURN_LINK_RE.sub("", fragment))
+    return " ".join(html.unescape(text).split())
+
+
+def parse_answer_reply(page: str) -> dict:
+    """What adventofcode.com said to an answer: {outcome, hint, wait_seconds, message}, the
+    outcome being correct, wrong, wait (answered too recently), wrong_level or unknown."""
+    m = REPLY_RE.search(page) or re.search(r"<article[^>]*>(.*?)</article>", page, re.DOTALL)
+    message = plain_text(m.group(1) if m else page)[:1000]
+    text = message.lower().replace("\u2019", "'")
+    outcome, hint, wait = "unknown", None, None
+    if "that's the right answer" in text:
+        outcome = "correct"
+    elif "not the right answer" in text:
+        outcome = "wrong"
+        hint = "high" if "too high" in text else "low" if "too low" in text else None
+        w = WAIT_RE.search(text)
+        amount = w and (int(w.group(1)) if w.group(1).isdigit() else NUMBER_WORDS.get(w.group(1)))
+        wait = amount * UNIT_SECONDS[w.group(2)[0]] if amount else WRONG_WAIT
+    elif "answer too recently" in text:
+        outcome = "wait"
+        left = LEFT_RE.search(text)
+        if left:
+            wait = sum(
+                int(n) * UNIT_SECONDS[unit]
+                for n, unit in re.findall(r"(\d+)\s*([hms])", left.group(1))
+            )
+    elif "right level" in text:
+        outcome = "wrong_level"
+    return {"outcome": outcome, "hint": hint, "wait_seconds": wait, "message": message}
+
+
+def as_int(answer: str) -> int | None:
+    return int(answer) if re.fullmatch(r"-?\d+", answer) else None
+
+
+def format_wait(seconds: float) -> str:
+    seconds = int(-(-seconds // 1))  # rounded up
+    return f"{seconds // 60}:{seconds % 60:02d}"
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -230,13 +299,16 @@ class Workbench:
         sleep: Callable[[float], None] = time.sleep,
     ):
         self.app_dir = Path(app_dir)
-        self.token_file = Path(token_file)
-        self.inputs = self.app_dir / "aoc" / "inputs"
-        self.cache = self.app_dir / "aoc" / "cache"
+        conf = read_conf(self.app_dir)
+        self.base_url = site_url(conf)
+        data = data_dir(self.app_dir, conf)
+        self.inputs = data / "inputs"
+        self.cache = data / "cache"
+        # A fake server gets a token of its own, never your adventofcode.com session.
+        self.token_file = Path(token_file) if self.base_url == BASE_URL else data / "token"
         self.transport = transport
         self.clock = clock
         self.sleep = sleep
-        conf = read_conf(self.app_dir)
         self.repo_root = conf.get("paths", {}).get("repo_root") or None
         self.contact = conf.get("aoc", {}).get("contact") or ""
 
@@ -266,7 +338,7 @@ class Workbench:
             if wait > 0:
                 self.sleep(min(wait, MIN_INTERVAL))
             try:
-                return self.transport(method, BASE_URL + path, headers, data)
+                return self.transport(method, self.base_url + path, headers, data)
             finally:
                 write_atomic(stamp, str(self.clock()).encode())
 
@@ -424,7 +496,7 @@ class Workbench:
             parse_puzzle(page),
             year=year,
             day=day,
-            url=f"{BASE_URL}/{year}/day/{day}",
+            url=f"{self.base_url}/{year}/day/{day}",
             fetched=self._fetched(path),
         )
 
@@ -553,6 +625,112 @@ class Workbench:
             raise AocError(404, "not_found", f"No example {n} for {year} day {day}")
         path.unlink()
         path.with_suffix(".json").unlink(missing_ok=True)
+
+    # --- Answers ---
+
+    def _guesses_path(self, year: int, day: int) -> Path:
+        return self.inputs / f"{year}-{day:02d}-guesses.json"
+
+    def _guesses(self, year: int, day: int) -> list:
+        try:
+            guesses = json.loads(self._guesses_path(year, day).read_text())
+        except (OSError, ValueError):
+            return []
+        return guesses if isinstance(guesses, list) else []
+
+    def answers(self, year: int, day: int) -> dict:
+        """The day's guesses log, the bounds per part from "too high/low" replies, and the end of
+        the wait for the next answer when one is still running."""
+        check_day(year, day, self.now())
+        return self._summary(self._guesses(year, day))
+
+    def _summary(self, guesses: list) -> dict:
+        parts = {}
+        for part in (1, 2):
+            low = high = None
+            for g in guesses:
+                n = as_int(g["answer"])
+                if g["part"] != part or n is None:
+                    continue
+                if g.get("hint") == "low" and (low is None or n > as_int(low)):
+                    low = g["answer"]
+                if g.get("hint") == "high" and (high is None or n < as_int(high)):
+                    high = g["answer"]
+            parts[str(part)] = {"low": low, "high": high}
+        now = self.now().isoformat(timespec="seconds")
+        waits = [g["wait_until"] for g in guesses if (g.get("wait_until") or "") > now]
+        return {"guesses": guesses, "parts": parts, "wait_until": max(waits, default=None)}
+
+    def submit(self, year: int, day: int, part: int, answer: object) -> dict:
+        """Sends an answer to adventofcode.com, unless it can't be right or would only be
+        refused, and logs the reply. Returns the reply and the updated answers()."""
+        check_day(year, day, self.now())
+        check_part(part)
+        answer = str(answer).strip() if isinstance(answer, (str, int)) else ""
+        if not answer or len(answer) > MAX_ANSWER:
+            raise AocError(400, "invalid", f"An answer is 1 to {MAX_ANSWER} characters")
+        token = self.require_token()
+        with file_lock(self.cache / f".{year}-{day:02d}-guesses.lock"):
+            accepted = self.puzzle(year, day)["answers"]
+            if len(accepted) >= part:
+                raise AocError(409, "solved", f"Part {part} is solved already: {accepted[part - 1]}")
+            if part == 2 and not accepted:
+                raise AocError(409, "part1_unsolved", "Solve part 1 first")
+            if part == 2 and answer == accepted[0]:
+                raise AocError(409, "same_as_part1", f"{answer} is part 1's answer")
+            guesses = self._guesses(year, day)
+            self._check_guess(self._summary(guesses), guesses, part, answer)
+            body = urllib.parse.urlencode({"level": part, "answer": answer}).encode()
+            status, page = self._request("POST", f"/{year}/day/{day}/answer", token, body)
+            self._check(status, token)
+            page = page.decode("utf-8", "replace")
+            if "[Log In]" in page:  # served logged out: the token no longer works
+                self._check(500, token)
+            reply = parse_answer_reply(page)
+            now = self.now()
+            wait = reply["wait_seconds"]
+            until = now + dt.timedelta(seconds=wait) if wait else None
+            guesses.append(
+                {
+                    "part": part,
+                    "answer": answer,
+                    "time": now.isoformat(timespec="seconds"),
+                    "outcome": reply["outcome"],
+                    "hint": reply["hint"],
+                    "wait_until": until and until.isoformat(timespec="seconds"),
+                    "message": reply["message"],
+                }
+            )
+            write_atomic(
+                self._guesses_path(year, day), (json.dumps(guesses, indent=2) + "\n").encode()
+            )
+        if reply["outcome"] in ("correct", "wrong_level"):
+            # The cached pages are out of date: the next requests fetch the new answers and stars.
+            for name in (f"puzzle-{year}-{day:02d}.html", f"calendar-{year}.html", "events.html"):
+                (self.cache / name).unlink(missing_ok=True)
+        return dict(reply, part=part, answer=answer, answers=self._summary(guesses))
+
+    def _check_guess(self, summary: dict, guesses: list, part: int, answer: str) -> None:
+        if any(
+            g["part"] == part and g["answer"] == answer and g["outcome"] == "wrong"
+            for g in guesses
+        ):
+            raise AocError(409, "guessed", f"{answer} was already guessed, and it's wrong")
+        bounds = summary["parts"][str(part)]
+        n = as_int(answer)
+        if n is None and (bounds["low"] is not None or bounds["high"] is not None):
+            raise AocError(409, "out_of_bounds", "The answer is a number: there were too high/low replies")
+        if n is not None and bounds["low"] is not None and n <= as_int(bounds["low"]):
+            raise AocError(409, "out_of_bounds", f"{bounds['low']} is too low already, so {answer} is too")
+        if n is not None and bounds["high"] is not None and n >= as_int(bounds["high"]):
+            raise AocError(409, "out_of_bounds", f"{bounds['high']} is too high already, so {answer} is too")
+        if summary["wait_until"]:
+            left = dt.datetime.fromisoformat(summary["wait_until"]) - self.now()
+            raise AocError(
+                409,
+                "wait",
+                f"Wait {format_wait(left.total_seconds())} before answering again",
+            )
 
     # --- Solutions ---
 

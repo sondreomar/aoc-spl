@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled, { createGlobalStyle } from 'styled-components';
-import { downloadInput, getEvents, getExamples, getInput, getPuzzle, getSession, getSolutions, getStars } from './api';
+import { downloadInput, getAnswers, getEvents, getExamples, getInput, getPuzzle, getSession, getSolutions, getStars } from './api';
 import { AOC, AocFonts, MONO } from './aoc';
 import { daysInYear, FIRST_YEAR, isUnlocked, latestDay, latestYear } from './dates';
 import { useLoad, useStoredState, useUrlState } from './hooks';
@@ -178,6 +178,7 @@ export default function App() {
     const input = useLoad(() => getInput(year, day), [year, day]);
     const examples = useLoad(() => getExamples(year, day), [year, day]);
     const solutions = useLoad(() => getSolutions(year), [year]);
+    const answers = useLoad(() => getAnswers(year, day), [year, day]);
 
     // Fetch your input as soon as it's missing and you're logged in, once per day per page (the
     // backend downloads it at most once anyway; Advent of Code asks tools not to refetch).
@@ -303,6 +304,16 @@ export default function App() {
                                 onInput={input.setData}
                                 examples={examples}
                                 drafts={drafts}
+                                answers={answers.data}
+                                onSubmitted={(reply) => {
+                                    answers.setData(reply.answers);
+                                    // The backend dropped its cached pages, so these fetch the new answer.
+                                    if (reply.outcome === 'correct' || reply.outcome === 'wrong_level') {
+                                        puzzle.reload();
+                                        starsLoad.reload();
+                                        events.reload();
+                                    }
+                                }}
                             />
                         </ColumnScroll>
                     </>

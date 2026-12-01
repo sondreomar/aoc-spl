@@ -86,6 +86,10 @@ export const getInputText = (year, day) => {
     return inputTexts.get(key);
 };
 
+// Your guesses for the day (kept by the app, so no request to adventofcode.com).
+export const getAnswers = (year, day) => request('GET', `answers/${year}/${day}`);
+export const submitAnswer = (year, day, part, answer) => request('POST', `answer/${year}/${day}/${part}`, { body: { answer } });
+
 export const getExamples = (year, day) => request('GET', `examples/${year}/${day}`).then((d) => d.examples);
 export const createExample = (year, day, example) => request('POST', `examples/${year}/${day}`, { body: example });
 export const saveExample = (year, day, n, example) => request('PUT', `examples/${year}/${day}/${n}`, { body: example });

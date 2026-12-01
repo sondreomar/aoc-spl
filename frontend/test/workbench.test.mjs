@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { draftKey, readDraft, writeDraft } from '../src/pages/workbench/drafts.js';
+import { blockReason, boundsText, formatWait, knownWrong } from '../src/pages/workbench/guesses.js';
 import { daysInYear, isUnlocked, latestDay, latestYear, years } from '../src/pages/workbench/dates.js';
 import { answerOf, answerProblem, countInputCalls, inputName, outputFields, outputText, swapInput, toggleLineComments, verdict } from '../src/pages/workbench/spl.js';
 
@@ -137,4 +138,29 @@ test('draft storage errors are ignored', () => {
     assert.equal(readDraft('k', broken), null);
     assert.doesNotThrow(() => writeDraft('k', 'x', 'y', broken));
     assert.equal(readDraft('k', null), null);
+});
+
+test('guesses rule out answers before they are submitted', () => {
+    const log = {
+        guesses: [
+            { part: 1, answer: '600', outcome: 'wrong', hint: 'high' },
+            { part: 1, answer: 'abc', outcome: 'wrong', hint: null },
+        ],
+        parts: { 1: { low: '400', high: '600' }, 2: { low: null, high: null } },
+        wait_until: '2025-12-10T12:01:00+00:00',
+    };
+    assert.equal(knownWrong('600', 1, log), 'already guessed: wrong (too high)');
+    assert.equal(knownWrong(' abc ', 1, log), 'already guessed: wrong');
+    assert.equal(knownWrong('xyz', 1, log), 'not a number (there were too high/low replies)');
+    assert.equal(knownWrong('400', 1, log), 'too low (400 was too low)');
+    assert.equal(knownWrong('99999999999999999999', 1, log), 'too high (600 was too high)');
+    assert.equal(knownWrong('500', 1, log), null);
+    assert.equal(knownWrong('600', 2, log), null);
+    assert.equal(blockReason('500', 1, log, at('2025-12-10T12:00:18Z')), 'Wait 0:42');
+    assert.equal(blockReason('500', 1, log, at('2025-12-10T12:01:00Z')), null);
+    assert.equal(blockReason(' ', 1, log), 'No answer');
+    assert.equal(boundsText(log.parts[1]), 'between 400 and 600');
+    assert.equal(boundsText({ low: '400', high: null }), 'above 400');
+    assert.equal(boundsText({}), null);
+    assert.equal(formatWait(61001), '1:02');
 });

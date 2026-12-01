@@ -14,11 +14,16 @@ import { createExample, deleteExample, downloadInput, getInputText, saveExample 
 import { useStoredState } from '../hooks';
 import { jobURL, MAX_ROWS } from '../jobs';
 import { SOLUTION_FIELD, answerOf, answerProblem, hasExpected, outputFields, outputText } from '../spl';
+import { knownWrong } from '../guesses';
 import FoldCard from './FoldCard';
+import SubmitAnswer from './SubmitAnswer';
 import { ErrorText, Mono, Muted, Panel, TextButton, Toolbar } from './layout';
 import { AOC, MONO, glow } from '../aoc';
 
 export const PUZZLE_ATTR = 'data-aoc-puzzle';
+
+// Submitting your input's answer: { year, day, part, log (GET aoc/answers), onSubmitted }.
+const Submit = createContext(null);
 
 // Inputs and outputs share a font and line height, so grids line up side by side.
 const grid = css`
@@ -270,6 +275,11 @@ function NoAnswer({ result }) {
 
 /** One line about the latest run: expected answer, verdict, result, time and the job. */
 function RunSummary({ target, result, text, showExpected, inline, lead }) {
+    const submit = useContext(Submit);
+    const answer = result?.state === 'done' && result.answer != null ? String(result.answer.value) : null;
+    const unanswered = target.id === 'input' && !hasExpected(target.expected);
+    // Without an accepted answer, your earlier guesses can still rule an answer out.
+    const wrong = unanswered && answer != null && submit ? knownWrong(answer, submit.part, submit.log) : null;
     const job = result?.sid && (
         <Link to={jobURL(result.sid)} openInNewContext>
             job
@@ -294,6 +304,11 @@ function RunSummary({ target, result, text, showExpected, inline, lead }) {
                         {result.ok ? '✓' : '✗'}
                     </Verdict>
                 )}
+                {wrong && (
+                    <Verdict $ok={false} aria-label="wrong">
+                        ✗
+                    </Verdict>
+                )}
                 {result.answer == null ? (
                     <NoAnswer result={result} />
                 ) : (
@@ -302,6 +317,7 @@ function RunSummary({ target, result, text, showExpected, inline, lead }) {
                         <Muted>({result.answer.field})</Muted>
                     </span>
                 )}
+                {wrong && <Verdict $ok={false}>{wrong}</Verdict>}
                 <Muted>
                     · {result.runDuration.toFixed(2)} s{result.resultCount !== 1 && ` · ${result.resultCount} rows`}
                 </Muted>
@@ -316,12 +332,22 @@ function RunSummary({ target, result, text, showExpected, inline, lead }) {
                     <Muted>·</Muted>
                 </>
             )}
-            {showExpected && target.id === 'input' && hasExpected(target.expected) && (
+            {showExpected && target.id === 'input' && (
                 // Your input's expected answer is the one adventofcode.com accepted.
                 <>
-                    <Verdict $ok>
-                        Answered <Mono>{target.expected}</Mono>
-                    </Verdict>
+                    {hasExpected(target.expected) ? (
+                        <Verdict $ok>
+                            Answered <Mono>{target.expected}</Mono>
+                        </Verdict>
+                    ) : (
+                        <Muted title="Not answered on adventofcode.com yet, so the result can't be checked">
+                            Unanswered
+                        </Muted>
+                    )}
+                    {/* Mounted while there's an answer, so its dialog stays open to show the reply. */}
+                    {target.id === 'input' && !inline && answer != null && submit && (
+                        <SubmitAnswer {...submit} answer={answer} showButton={unanswered && !wrong} />
+                    )}
                     <Muted>·</Muted>
                 </>
             )}
@@ -834,7 +860,7 @@ export function useExampleDrafts(year, day) {
 }
 
 /** Your input and each example, with the latest run's result and output next to each input. */
-export default function RunsPanel({ year, day, part, runner, text, input, onInput, examples, drafts }) {
+export default function RunsPanel({ year, day, part, runner, text, input, onInput, examples, drafts, answers, onSubmitted }) {
     const saved = (draftKey) => (example) => {
         if (draftKey) {
             drafts.discard(draftKey);
@@ -849,7 +875,7 @@ export default function RunsPanel({ year, day, part, runner, text, input, onInpu
     const ownText = useInputText(year, day, !!input.data?.exists);
 
     return (
-        <>
+        <Submit.Provider value={{ year, day, part, log: answers, onSubmitted }}>
             <RunCard
                 target={own}
                 result={runner.resultOf(own)}
@@ -903,6 +929,6 @@ export default function RunsPanel({ year, day, part, runner, text, input, onInpu
             <div>
                 <TextButton label="+ New example" onClick={() => drafts.add('')} />
             </div>
-        </>
+        </Submit.Provider>
     );
 }

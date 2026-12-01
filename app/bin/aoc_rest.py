@@ -181,6 +181,16 @@ def post_input(req, year, day):
     return req.workbench.download_input(year, day)
 
 
+@route("GET", f"answers/{YEAR}/{DAY}")
+def get_answers(req, year, day):
+    return req.workbench.answers(year, day)
+
+
+@route("POST", f"answer/{YEAR}/{DAY}/{PART}")
+def post_answer(req, year, day, part):
+    return req.workbench.submit(year, day, part, req.body().get("answer"))
+
+
 @route("GET", f"examples/{YEAR}/{DAY}")
 def get_examples(req, year, day):
     return {"examples": req.workbench.examples(year, day)}

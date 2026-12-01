@@ -6,3 +6,4 @@ node_modules/
 app/local/
 app/aoc/cache/
 app/appserver/static/pages/
+app/aoc/fake/

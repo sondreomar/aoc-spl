@@ -5,9 +5,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "lib"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from aoc_lib import data_dir
 from splunklib.searchcommands import Configuration, GeneratingCommand, Option, dispatch, validators
 
-INPUTS = Path("../aoc/inputs")
+# app/aoc/inputs, or the fake server's inputs when aoc.conf points to one.
+INPUTS = data_dir(Path(os.path.dirname(os.path.abspath(__file__))).parent) / "inputs"
 
 
 @Configuration(type="reporting", streaming=False)

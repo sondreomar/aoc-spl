@@ -25,6 +25,12 @@ at <http://localhost:8000> on the **Workbench** page.
   (`/opt/splunk/bin/splunk restart`) after changing either file or `restmap.conf`. Errors are
   logged to `/opt/splunk/var/log/splunk/aoc_rest.log`.
 - **Tests:** `uv run pytest` (backend) and `cd frontend && yarn test` (frontend logic).
+- **Fake Advent of Code:** `python tests/fake_aoc.py --port 8765 [--wait 20] [--answer1 42]`
+  serves made-up puzzles, inputs, stars and answer replies (too high/low hints, waits), so
+  submitting can be tried without bothering the real site. Point the app at it with
+  `base_url = http://localhost:8765` under `[aoc]` in `app/local/aoc.conf` (read on every request).
+  Its inputs, caches, token and guesses go to `app/aoc/fake/`, apart from the real ones; remove
+  the line to switch back.
 
 ## Workbench
 
@@ -56,6 +62,14 @@ remembered in the browser.
   `_` don't count), such as `| stats sum(x)`, or there's no answer to check. For an example, every
   `inputaoc YYYY-DD.txt` for the day is swapped for the example's file in the search that's run;
   the saved file isn't changed.
+- **Submitting:** until a part is answered, your input's card says **Unanswered** and, after a
+  run, offers **Submit** with the answer. It asks first, showing your earlier guesses for the part
+  and what they narrow the answer to, then shows Advent of Code's reply. Every guess is logged in
+  `app/aoc/inputs/YYYY-DD-guesses.json` (gitignored) with its outcome, too high/low hint, wait and the site's message.
+  An answer that's already been guessed, or is outside the bounds from too high/low hints, is
+  marked ✗ and can't be submitted, nor can part 1's answer for part 2; during the wait after a
+  wrong answer the button counts down.
+  After a right answer, the puzzle, part 2 and the stars are fetched again.
 - **Output:** shown as monospace text, one field at a time (a Field picker appears when there are
   several), up to 1000 rows. A multivalue field prints one value per line, so a grid shows as a
   grid: end the search early, e.g. with `| table grid`, to look at intermediate state. Results with
