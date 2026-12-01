@@ -1,6 +1,7 @@
 <!-- default.xml is generated from default.xml.j2, do not edit -->
 <nav search_view="search" color="#5CC05C">
-  <view name="search" default="true" />
+  <view name="workbench" default="true" />
+  <view name="search" />
   {% set years = {} -%}
   {% for f in savedsearches -%}
     {% set parts = f.split('/') -%}

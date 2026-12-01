@@ -16,4 +16,7 @@ bash .devcontainer/get_splunk_token.sh
 printf "\nConfigure app...\n"
 bash .devcontainer/configure_app.sh
 
+printf "\nBuild frontend...\n"
+(cd frontend && yarn install --frozen-lockfile && yarn build)
+
 printf "\nSetup complete!\n"
