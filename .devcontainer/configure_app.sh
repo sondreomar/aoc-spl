@@ -17,11 +17,16 @@ echo "repo_root = $PWD"
 
 contact=$(curl -sk --fail-with-body -u "$auth" "$conf/aoc?output_mode=json" | jq -r '.entry[0].content.contact // ""')
 if [ -z "$contact" ]; then
+  # VS Code copies the host's .gitconfig in only after postCreateCommand, so on a new container
+  # fall back to the GitHub account gh is logged in as: its public email, else its noreply address.
   contact=$(git config user.email || true)
+  if [ -z "$contact" ]; then
+    contact=$(gh api user --jq '.email // "\(.id)+\(.login)@users.noreply.github.com"' 2>/dev/null || true)
+  fi
   if [ -n "$contact" ]; then
     curl -sk --fail-with-body -o /dev/null -u "$auth" "$conf/aoc" --data-urlencode "contact=$contact"
   else
-    echo "No git user.email: set [aoc] contact in aoc.conf by hand"
+    echo "No git user.email or gh login: set [aoc] contact in aoc.conf by hand"
   fi
 fi
 echo "contact = $contact"

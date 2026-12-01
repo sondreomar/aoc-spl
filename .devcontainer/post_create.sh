@@ -24,9 +24,10 @@ printf "\nConfigure app...\n"
 bash .devcontainer/configure_app.sh
 
 printf "\nWait for splunk token...\n"
+# Show what it has logged so far, then follow it live until it exits.
+tail -n +1 -f --pid="$token_pid" "$token_log"
 token_status=0
 wait "$token_pid" || token_status=$?
-cat "$token_log"
 rm -f "$token_log"
 if [ "$token_status" -ne 0 ]; then
   echo "Getting the splunk token failed: run .devcontainer/get_splunk_token.sh again" >&2
