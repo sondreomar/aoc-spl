@@ -24,7 +24,23 @@ at <http://localhost:8000> on the **Workbench** page.
   `app/bin/aoc_lib.py`. Splunk keeps the handler process running, so restart Splunk
   (`/opt/splunk/bin/splunk restart`) after changing either file or `restmap.conf`. Errors are
   logged to `/opt/splunk/var/log/splunk/aoc_rest.log`.
-- **Tests:** `uv run pytest`.
+- **Tests:** `uv run pytest` (backend) and `cd frontend && yarn test` (frontend logic).
+
+## Workbench
+
+The **Workbench** page shows a day's puzzle next to its solution:
+
+- **Puzzle:** the puzzle text and your accepted answers. Fetch your input from here (once per
+  day). After solving part 1, use **Refresh** to load part 2.
+- **Solution:** an SPL editor for `solutions/YYYY/DD-P.spl`, with tabs for the two parts and
+  **New variant** for alternatives (`DD-P-name.spl`). Enter adds a line, Ctrl+S saves (and updates
+  the saved searches), Ctrl+Enter runs. Unsaved changes are kept while the page is open.
+- **Runner:** runs the editor's text against your input and each example, and compares the
+  result with the expected answer. The answer is the `answer` field of the first result, or else
+  its first field not starting with `_`. For an example, every `inputaoc YYYY-DD.txt` for the
+  day is swapped for the example's file in the search that's run; the saved file isn't changed.
+- **Examples:** add one from a code block or selected text in the puzzle, and fill in the
+  answers the puzzle gives for it. They're saved next to the inputs (gitignored).
 
 ## Advent of Code session token
 
@@ -46,6 +62,8 @@ read -rs token && printf '%s\n' "$token" > ~/.config/aocd/token && chmod 600 ~/.
 `session=` prefix is accepted. The directory is mounted into the container at
 `/opt/splunk/.config/aocd`, and the app reads the file on every request, so a new token works
 at once, with no rebuild or restart.
+
+Or use **Set token** on the Workbench page, which writes the same file.
 
 **Check it** (in the container):
 
