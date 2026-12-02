@@ -149,7 +149,9 @@ class FakeAoc:
                 more = (
                     f'<a href="/{year}/day/{day}#part2">[Continue to Part Two]</a>'
                     if level == 1
-                    else f"You have completed Day {day}!"
+                    else f'</p><p>You have completed Day {day}! You can <span class="share">[Share'
+                    '<span class="share-content">on\n  <a href="https://bsky.app/" target="_blank">Bluesky</a'
+                    f'\n></span>]</span> this victory or <a href="/{year}">[Return to Your Advent Calendar]</a>.'
                 )
                 return self.reply(
                     year, day, f'That\'s the right answer!  You are <span class="day-success">{stars}</span> closer. {more}'

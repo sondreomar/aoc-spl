@@ -64,6 +64,21 @@ def test_parse_answer_reply(text, outcome, hint, wait):
     assert "Return to Day" not in result["message"] and "<" not in result["message"]
 
 
+def test_parse_answer_reply_on_completing_a_day():
+    page = (
+        '<main>\n<article><p>That\'s the right answer!  You are <span class="day-success">one gold star</span> '
+        "closer to collecting the present supplies.</p><p>You have completed Day 2! You can "
+        '<span class="share">[Share<span class="share-content">on\n  <a href="https://bsky.app/x" '
+        'target="_blank">Bluesky</a>\n  <a href="javascript:void(0);" onclick="return false;" '
+        'target="_blank">Mastodon</a\n></span>]</span> this victory or <a href="/2026">[Return to Your '
+        "Advent Calendar]</a>.</p></article>\n</main>"
+    )
+    assert parse_answer_reply(page)["message"] == (
+        "That's the right answer! You are one gold star closer to collecting the present supplies. "
+        "You have completed Day 2!"
+    )
+
+
 @pytest.fixture
 def fake(tmp_path):
     """A Workbench talking to tests/fake_aoc.py, both on the same fake clock."""

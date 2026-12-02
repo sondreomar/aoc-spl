@@ -201,6 +201,12 @@ def parse_puzzle(page: str) -> dict:
 
 REPLY_RE = re.compile(r"<main>.*?<article[^>]*>(.*?)</article>", re.DOTALL)
 RETURN_LINK_RE = re.compile(r"<a [^>]*>\s*\[[^\]<]*\]\s*</a>", re.DOTALL)
+# "You can [Share on ...] this victory or [Return to Your Advent Calendar]." holds only links.
+SHARE_RE = re.compile(
+    r'You can(?: also)?\s+<span class="share">.*?</span>\]</span>[^<.]*'
+    r"(?:<a [^>]*>\s*\[[^\]<]*\]\s*</a>)?\s*\.",
+    re.DOTALL,
+)
 NUMBER_WORDS = {
     "a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
     "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
@@ -211,8 +217,9 @@ LEFT_RE = re.compile(r"you have ((?:\d+\s*[hms]\s*)+) left to wait")
 
 
 def plain_text(fragment: str) -> str:
-    """Text of an HTML fragment on one line, without links like [Return to Day 1]."""
-    text = re.sub(r"<[^>]+>", "", RETURN_LINK_RE.sub("", fragment))
+    """Text of an HTML fragment on one line, without links like [Return to Day 1] or share links."""
+    fragment = RETURN_LINK_RE.sub("", SHARE_RE.sub("", fragment))
+    text = re.sub(r"<[^>]+>", "", re.sub(r"</p>", " ", fragment))
     return " ".join(html.unescape(text).split())
 
 
