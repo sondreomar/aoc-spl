@@ -110,3 +110,6 @@ export const getSolution = (year, day, part, variant) =>
     );
 export const saveSolution = (year, day, part, variant, spl) =>
     request('PUT', solutionPath(year, day, part, variant), { body: { spl } });
+export const deleteSolution = (year, day, part, variant) => request('DELETE', solutionPath(year, day, part, variant));
+export const renameSolution = (year, day, part, variant, to) =>
+    request('POST', `${solutionPath(year, day, part, variant)}/rename`, { body: { to } });

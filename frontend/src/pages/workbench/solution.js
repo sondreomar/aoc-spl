@@ -2,7 +2,7 @@
 // the results of running it.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getSolution, saveSolution } from './api';
+import { deleteSolution, getSolution, renameSolution, saveSolution } from './api';
 import { draftKey, readDraft, writeDraft } from './drafts';
 import { runSearch } from './jobs';
 import { answerOf, countInputCalls, inputName, solutionTemplate, swapInput, verdict } from './spl';
@@ -13,7 +13,7 @@ const DRAFT_WRITE_DELAY = 500; // ms
  * The SPL of one solution file, with unsaved drafts kept per solution, so switching day, part or
  * variant doesn't lose them, and in localStorage, so reloading the page doesn't either.
  */
-export function useSolution({ year, day, part, variant, onSaved }) {
+export function useSolution({ year, day, part, variant, onSaved, onVariant }) {
     const key = `${year}/${day}/${part}/${variant}`;
     const [saved, setSaved] = useState({}); // key -> SPL on disk, or null when there's no file
     const [drafts, setDrafts] = useState({}); // key -> unsaved SPL
@@ -123,7 +123,61 @@ export function useSolution({ year, day, part, variant, onSaved }) {
         }
     }, [loaded, saving, year, day, part, variant, text, key, onSaved]);
 
-    return { key, text, setText, loaded, loadError, onDisk, dirty, edited, revert, save, saving, saveError };
+    // Deleting or renaming a variant drops (or moves) its draft too, then shows the main solution
+    // (or the new name). Pending draft writes are dropped first, so they can't bring the old draft back.
+    const forget = useCallback(() => {
+        clearTimeout(timer.current);
+        if (pending.current?.storageKey === storageKey) {
+            pending.current = null;
+        }
+        setSaved(({ [key]: _, ...rest }) => rest);
+        setDrafts(({ [key]: _, ...rest }) => rest);
+    }, [key, storageKey]);
+
+    const removeVariant = useCallback(async () => {
+        if (onDisk != null) {
+            await deleteSolution(year, day, part, variant);
+            onSaved?.();
+        }
+        forget();
+        writeDraft(storageKey, null);
+        onVariant('');
+    }, [onDisk, year, day, part, variant, storageKey, forget, onSaved, onVariant]);
+
+    const renameVariant = useCallback(
+        async (to) => {
+            if (onDisk != null) {
+                await renameSolution(year, day, part, variant, to);
+                onSaved?.();
+            }
+            const toKey = `${year}/${day}/${part}/${to}`;
+            forget();
+            writeDraft(storageKey, null);
+            writeDraft(draftKey(year, day, part, to), draft ?? null, base);
+            if (draft !== undefined) {
+                setDrafts((d) => ({ ...d, [toKey]: draft }));
+            }
+            onVariant(to);
+        },
+        [onDisk, year, day, part, variant, storageKey, draft, base, forget, onSaved, onVariant]
+    );
+
+    return {
+        key,
+        text,
+        setText,
+        loaded,
+        loadError,
+        onDisk,
+        dirty,
+        edited,
+        revert,
+        save,
+        saving,
+        saveError,
+        removeVariant,
+        renameVariant,
+    };
 }
 
 export const isForPart = (example, part) => example.parts.includes(part);

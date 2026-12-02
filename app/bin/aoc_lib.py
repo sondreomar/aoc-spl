@@ -811,6 +811,33 @@ class Workbench:
         write_atomic(path, with_newline(spl).encode())
         return {"name": f"{year}/{path.name}"}
 
+    def _variant_path(self, year: int, day: int, part: int, variant: str) -> Path:
+        """A variant's file; the main solution can't be deleted or renamed."""
+        if not variant:
+            raise AocError(400, "invalid", "Only variants can be deleted or renamed")
+        return self._solution_path(year, day, part, variant)
+
+    def delete_solution(self, year: int, day: int, part: int, variant: str) -> dict:
+        path = self._variant_path(year, day, part, variant)
+        if not path.exists():
+            raise AocError(404, "not_found", f"No solution {year}/{path.name}")
+        path.unlink()
+        return {"name": f"{year}/{path.name}"}
+
+    def rename_solution(
+        self, year: int, day: int, part: int, variant: str, to: object
+    ) -> dict:
+        path = self._variant_path(year, day, part, variant)
+        if not isinstance(to, str):
+            raise AocError(400, "invalid", "A rename needs the new variant name")
+        target = self._variant_path(year, day, part, to)
+        if not path.exists():
+            raise AocError(404, "not_found", f"No solution {year}/{path.name}")
+        if target.exists():
+            raise AocError(409, "exists", f"{year}/{target.name} already exists")
+        path.rename(target)
+        return {"name": f"{year}/{target.name}"}
+
     def render(self) -> None:
         """Re-renders savedsearches.conf and the nav with the repo's venv (Splunk's Python has no jinja2)."""
         root = Path(self.repo_root or "")

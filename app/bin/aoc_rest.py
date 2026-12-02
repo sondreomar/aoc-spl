@@ -235,6 +235,27 @@ def put_solution(req, year, day, part, variant=None):
     return dict(result, saved=True)
 
 
+VARIANT_SOLUTION = f"solution/{YEAR}/{DAY}/{PART}/(?P<variant>[^/]+)"
+
+
+@route("DELETE", VARIANT_SOLUTION)
+def delete_solution(req, year, day, part, variant):
+    result = req.workbench.delete_solution(year, day, part, variant)
+    req.workbench.render()
+    req.reload()
+    return dict(result, deleted=True)
+
+
+@route("POST", f"{VARIANT_SOLUTION}/rename")
+def rename_solution(req, year, day, part, variant):
+    result = req.workbench.rename_solution(
+        year, day, part, variant, req.body().get("to")
+    )
+    req.workbench.render()
+    req.reload()
+    return dict(result, renamed=True)
+
+
 @route("GET", f"leaderboard/{YEAR}/(?P<board>[^/]+)")
 def get_leaderboard(req, year, board):
     return req.workbench.leaderboard(year, board)

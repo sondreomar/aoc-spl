@@ -446,6 +446,38 @@ def test_solution_roundtrip(wb, tmp_path):
     assert wb.read_solution(2025, 2, 1)["spl"] == "| inputaoc 2025-02.txt\n"
 
 
+def test_variant_rename_and_delete(wb, tmp_path):
+    year = tmp_path / "repo" / "solutions" / "2025"
+    wb.write_solution(2025, 2, 1, None, "| main")
+    wb.write_solution(2025, 2, 1, "alt", "| alt")
+    wb.write_solution(2025, 2, 1, "taken", "| taken")
+    with pytest.raises(AocError) as e:
+        wb.rename_solution(2025, 2, 1, "alt", "taken")
+    assert e.value.status == 409
+    for bad in ("", "Bad", None):
+        with pytest.raises(AocError) as e:
+            wb.rename_solution(2025, 2, 1, "alt", bad)
+        assert e.value.status == 400
+    assert wb.rename_solution(2025, 2, 1, "alt", "fast") == {"name": "2025/02-1-fast.spl"}
+    assert not (year / "02-1-alt.spl").exists()
+    assert wb.read_solution(2025, 2, 1, "fast")["spl"] == "| alt\n"
+
+    assert wb.delete_solution(2025, 2, 1, "fast") == {"name": "2025/02-1-fast.spl"}
+    assert not (year / "02-1-fast.spl").exists()
+    with pytest.raises(AocError) as e:
+        wb.delete_solution(2025, 2, 1, "fast")
+    assert e.value.status == 404
+    # The main solution is never deleted or renamed.
+    for action in (
+        lambda: wb.delete_solution(2025, 2, 1, None),
+        lambda: wb.rename_solution(2025, 2, 1, None, "x"),
+    ):
+        with pytest.raises(AocError) as e:
+            action()
+        assert e.value.status == 400
+    assert (year / "02-1.spl").exists()
+
+
 def test_written_files_ignore_a_strict_umask(wb, tmp_path):
     old = os.umask(0o077)
     try:
