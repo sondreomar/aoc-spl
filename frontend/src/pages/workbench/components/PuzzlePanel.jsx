@@ -120,9 +120,11 @@ const Wrapper = styled.div`
     position: relative;
 `;
 
+// Opaque, so the puzzle text doesn't show through a dimmed (quiet or disabled) button.
 const BlockButton = styled.div`
     position: absolute;
     z-index: 1;
+    background: ${AOC.code};
 `;
 
 const trimEnd = (text) => text.replace(/\n+$/, '');
