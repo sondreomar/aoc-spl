@@ -385,6 +385,20 @@ def test_example_needs_input(wb):
         wb.save_example(2025, 1, None, {"input": "  "})
 
 
+def test_example_parts(wb, app):
+    assert wb.save_example(2025, 1, None, {"input": "a"})["parts"] == [1, 2]
+    assert wb.save_example(2025, 1, None, {"input": "b", "parts": [2]})["parts"] == [2]
+    # Replacing without parts keeps them.
+    assert wb.save_example(2025, 1, 2, {"input": "c"})["parts"] == [2]
+    assert wb.save_example(2025, 1, 2, {"input": "c", "parts": [2, 1]})["parts"] == [1, 2]
+    for bad in ([], [3], ["1"], [True], "1"):
+        with pytest.raises(AocError):
+            wb.save_example(2025, 1, 1, {"input": "a", "parts": bad})
+    # Without parts (e.g. a hand-written answers file), it's for both.
+    (app / "aoc" / "inputs" / "2025-01-example-1.json").write_text('{"part1": "3"}')
+    assert wb.examples(2025, 1)[0]["parts"] == [1, 2]
+
+
 def test_examples_dont_include_other_days(wb):
     wb.save_example(2025, 1, None, {"input": "a"})
     wb.save_example(2025, 10, None, {"input": "b"})

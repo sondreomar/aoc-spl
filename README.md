@@ -76,9 +76,12 @@ remembered in the browser.
   more than one field also get a **Table** of all fields below: numbered rows, a header that stays
   in view, and the cells the answer comes from highlighted. Click the Input or Output label to fold
   both boxes, or Table to fold the table, in the card and in Expand (remembered per card).
-- **Examples:** hover over a code block in the puzzle and click **+ Add as example** (on a block
-  that's already an example, the button names it and removes it), or use **+ New example** below
-  the cards. Then fill in **Expected**, the answer the puzzle gives for it, for the part you're
+- **Examples:** hover over a code block or inline code of at least 3 characters in the puzzle and click **+ Add as example**
+  (on one that's already an example, the button names it), or use **+ New example** below
+  the cards. Each example is for the part whose text it came from (**+ New example**: the part
+  you're on), and only that part's examples are shown and run. **⋯** has **Use for part N too** /
+  **Use for part N only**, and the other part's examples are listed under the cards, where a
+  click uses one for this part too. Then fill in **Expected**, the answer the puzzle gives for it, for the part you're
   solving; **Save** appears once you change it or the input. **⋯** has **Delete example**. They're saved next to the inputs
   (gitignored).
 

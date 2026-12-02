@@ -105,6 +105,15 @@ def check_example(n: int) -> None:
         raise AocError(400, "invalid", f"Examples are numbered 1 to {MAX_EXAMPLES}")
 
 
+def example_parts(value) -> list | None:
+    """The parts an example is for, sorted, or None unless it's a non-empty list of 1 and 2."""
+    if not isinstance(value, list) or not value:
+        return None
+    if any(type(p) is not int or p not in (1, 2) for p in value):
+        return None
+    return sorted(set(value))
+
+
 def input_name(year: int, day: int, example: int | None = None) -> str:
     base = f"{year}-{day:02d}"
     return f"{base}.txt" if example is None else f"{base}-example-{example}.txt"
@@ -591,6 +600,7 @@ class Workbench:
             "input": path.read_text(),
             "part1": answers.get("part1"),
             "part2": answers.get("part2"),
+            "parts": example_parts(answers.get("parts")) or [1, 2],
         }
 
     def save_example(self, year: int, day: int, n: int | None, body: dict) -> dict:
@@ -606,11 +616,20 @@ class Workbench:
                 raise AocError(400, "invalid", f"{key} must be a string")
             value = str(value).strip() if value is not None else ""
             answers[key] = value or None
+        parts = None
+        if body.get("parts") is not None:
+            parts = example_parts(body["parts"])
+            if parts is None:
+                raise AocError(400, "invalid", "parts must list part 1, part 2 or both")
         with file_lock(self.cache / f".{year}-{day:02d}-examples.lock"):
             if n is None:
                 n = max((e["n"] for e in self.examples(year, day)), default=0) + 1
             check_example(n)
             path = self.inputs / input_name(year, day, n)
+            if parts is None:
+                # Not given: keep what a replaced example had, else both parts.
+                parts = self._example(year, day, n)["parts"] if path.exists() else [1, 2]
+            answers["parts"] = parts
             write_atomic(path, with_newline(text).encode())
             write_atomic(
                 path.with_suffix(".json"),

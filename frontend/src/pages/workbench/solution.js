@@ -126,8 +126,10 @@ export function useSolution({ year, day, part, variant, onSaved }) {
     return { key, text, setText, loaded, loadError, onDisk, dirty, edited, revert, save, saving, saveError };
 }
 
+export const isForPart = (example, part) => example.parts.includes(part);
+
 /**
- * Runs the solution's text against your input and each example. A target is { id, label, file,
+ * Runs the solution's text against your input and each example for the part. A target is { id, label, file,
  * expected, available, why, example? }; results are kept per solution and target.
  */
 export function useRunner({ year, day, part, solution, input, examples, answers }) {
@@ -145,7 +147,7 @@ export function useRunner({ year, day, part, solution, input, examples, answers 
             available: !!input.data?.exists,
             why: 'Fetch the input first',
         },
-        ...(examples.data || []).map((example) => ({
+        ...(examples.data || []).filter((example) => isForPart(example, part)).map((example) => ({
             id: `example-${example.n}`,
             label: `Example ${example.n}`,
             file: inputName(year, day, example.n),

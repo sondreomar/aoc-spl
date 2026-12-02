@@ -15,6 +15,7 @@ import { useStoredState } from '../hooks';
 import { jobURL, MAX_ROWS } from '../jobs';
 import { SOLUTION_FIELD, answerOf, answerProblem, hasExpected, outputFields, outputText } from '../spl';
 import { knownWrong } from '../guesses';
+import { isForPart } from '../solution';
 import FoldCard from './FoldCard';
 import SubmitAnswer from './SubmitAnswer';
 import { ErrorText, Mono, Muted, Panel, TextButton, Toolbar } from './layout';
@@ -752,11 +753,25 @@ function ExampleCard({ year, day, part, example, target, result, text, onRun, on
             setBusy(false);
         }
     };
-    const body = { input: draft.input, part1: draft.part1 || null, part2: draft.part2 || null };
+    const { parts } = example;
+    const body = { input: draft.input, part1: draft.part1 || null, part2: draft.part2 || null, parts };
     const save = () =>
         act(async () =>
             onSaved(isNew ? await createExample(year, day, body) : await saveExample(year, day, example.n, body)),
         );
+    // Saves the parts alone, leaving unsaved edits to the input and answers as they are.
+    const setParts = (next) =>
+        act(async () =>
+            onSaved(
+                await saveExample(year, day, example.n, {
+                    input: example.input,
+                    part1: example.part1,
+                    part2: example.part2,
+                    parts: next,
+                }),
+            ),
+        );
+    const other = 3 - part;
     const remove = () =>
         isNew
             ? onDiscard()
@@ -799,6 +814,15 @@ function ExampleCard({ year, day, part, example, target, result, text, onRun, on
     const more = (
         <Dropdown toggle={<TextButton label="..." aria-label="More actions" />}>
             <Menu>
+                {parts.includes(other) ? (
+                    <Menu.Item onClick={() => setParts([other])} disabled={busy}>
+                        Use for part {other} only
+                    </Menu.Item>
+                ) : (
+                    <Menu.Item onClick={() => setParts([1, 2])} disabled={busy}>
+                        Use for part {other} too
+                    </Menu.Item>
+                )}
                 <Menu.Item onClick={remove} disabled={busy}>
                     <span style={{ color: AOC.red }}>Delete example</span>
                 </Menu.Item>
@@ -851,12 +875,49 @@ export function useExampleDrafts(year, day) {
             setDrafts([]);
         }
     }
-    const add = useCallback((value) => {
+    const add = useCallback((value, parts) => {
         nextKey += 1;
-        setDrafts((d) => [...d, { key: `new-${nextKey}`, n: null, input: value, part1: null, part2: null }]);
+        setDrafts((d) => [...d, { key: `new-${nextKey}`, n: null, input: value, part1: null, part2: null, parts }]);
     }, []);
     const discard = useCallback((key) => setDrafts((d) => d.filter((x) => x.key !== key)), []);
     return { drafts, add, discard };
+}
+
+/** The other part's examples, hidden from this part; a click uses one for this part too. */
+function OtherExamples({ year, day, part, examples, onSaved }) {
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState(null);
+    const others = (examples.data || []).filter((x) => !isForPart(x, part));
+    if (!others.length) {
+        return null;
+    }
+    const use = async (example) => {
+        setBusy(true);
+        setError(null);
+        try {
+            const { input, part1, part2 } = example;
+            onSaved(await saveExample(year, day, example.n, { input, part1, part2, parts: [1, 2] }));
+        } catch (e) {
+            setError(e.message);
+        } finally {
+            setBusy(false);
+        }
+    };
+    return (
+        <Toolbar style={{ marginBottom: variables.spacingMedium }}>
+            <Muted>Part {3 - part} only:</Muted>
+            {others.map((x) => (
+                <TextButton
+                    key={x.n}
+                    label={`+ Example ${x.n}`}
+                    title={`Use for part ${part} too:\n${x.input.split('\n', 3).join('\n')}`}
+                    disabled={busy}
+                    onClick={() => use(x)}
+                />
+            ))}
+            {error && <ErrorText>{error}</ErrorText>}
+        </Toolbar>
+    );
 }
 
 /** Your input and each example, with the latest run's result and output next to each input. */
@@ -924,10 +985,13 @@ export default function RunsPanel({ year, day, part, runner, text, input, onInpu
                 />
             ))}
             {!exampleTargets.length && !drafts.drafts.length && examples.data && (
-                <Message type="info">No examples yet. Hover over a code block in the puzzle to add it as one.</Message>
+                <Message type="info">
+                    No examples for part {part} yet. Hover over a code block in the puzzle to add it as one.
+                </Message>
             )}
+            <OtherExamples year={year} day={day} part={part} examples={examples} onSaved={saved(null)} />
             <div>
-                <TextButton label="+ New example" onClick={() => drafts.add('')} />
+                <TextButton label="+ New example" onClick={() => drafts.add('', [part])} />
             </div>
         </Submit.Provider>
     );

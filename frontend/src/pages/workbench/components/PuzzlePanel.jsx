@@ -127,13 +127,24 @@ const BlockButton = styled.div`
 
 const trimEnd = (text) => text.replace(/\n+$/, '');
 
+// Inline code that could be an example: not a block's, at least 3 characters, and not an
+// emphasized answer like `<code><em>32</em></code>`.
+function inlineExample(code) {
+    if (!code || code.closest('pre') || code.textContent.trim().length < 3) {
+        return null;
+    }
+    const em = code.querySelector('em');
+    return em && em.textContent.trim() === code.textContent.trim() ? null : code;
+}
+
 /**
- * While the pointer is over a code block, a button on its top right adds the block as an example,
- * or, if an example already has that text, names it (greyed out: its card can delete it).
+ * While the pointer is over a code block or inline code in the puzzle, a button next to it adds it
+ * as an example for the part it's in, or, if an example already has that text, names it (greyed
+ * out: its card can delete it).
  */
 function useCodeBlockButton({ year, day, examples }) {
     const wrapper = useRef(null);
-    const [hovered, setHovered] = useState(null); // { text, top, right }
+    const [hovered, setHovered] = useState(null); // { text, part, style }
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(null);
 
@@ -141,14 +152,24 @@ function useCodeBlockButton({ year, day, examples }) {
         if (e.target.closest('[data-block-button]')) {
             return;
         }
-        const pre = e.target.closest('pre');
-        if (!pre || !wrapper.current) {
+        const article = e.target.closest('article[data-part]');
+        const pre = article && e.target.closest('pre');
+        const code = article && !pre && inlineExample(e.target.closest('code'));
+        const el = pre || code;
+        if (!el || !wrapper.current) {
             setHovered(null);
             return;
         }
         const outer = wrapper.current.getBoundingClientRect();
-        const box = pre.getBoundingClientRect();
-        setHovered({ text: trimEnd(pre.textContent), top: box.top - outer.top + 4, right: outer.right - box.right + 4 });
+        const box = el.getBoundingClientRect();
+        setHovered({
+            text: trimEnd(el.textContent),
+            part: Number(article.dataset.part),
+            // Inside a block's top right corner; right after inline code, so the pointer can reach it.
+            style: pre
+                ? { top: box.top - outer.top + 4, right: outer.right - box.right + 4 }
+                : { top: box.top - outer.top, left: box.right - outer.left },
+        });
     };
 
     const existing = hovered && (examples.data || []).find((x) => trimEnd(x.input) === hovered.text);
@@ -156,7 +177,12 @@ function useCodeBlockButton({ year, day, examples }) {
         setBusy(true);
         setError(null);
         try {
-            const example = await createExample(year, day, { input: hovered.text, part1: null, part2: null });
+            const example = await createExample(year, day, {
+                input: hovered.text,
+                part1: null,
+                part2: null,
+                parts: [hovered.part],
+            });
             examples.setData((list) => [...(list || []), example].sort((a, b) => a.n - b.n));
         } catch (err) {
             setError(err.message);
@@ -166,13 +192,13 @@ function useCodeBlockButton({ year, day, examples }) {
     };
 
     const button = hovered && examples.data && (
-        <BlockButton data-block-button style={{ top: hovered.top, right: hovered.right }}>
+        <BlockButton data-block-button style={hovered.style}>
             <TextButton
                 solid
                 primary={!existing}
                 quiet={!!existing}
                 label={existing ? `Example ${existing.n}` : '+ Add as example'}
-                title={existing ? `Already Example ${existing.n}` : 'Add this code block as an example'}
+                title={existing ? `Already Example ${existing.n}` : `Add this as an example for part ${hovered.part}`}
                 disabled={busy || !!existing}
                 onClick={add}
             />
@@ -209,7 +235,7 @@ export default function PuzzlePanel({ year, day, puzzle, articles, onRefresh, ex
         body = articles.map((article, i) => (
             // eslint-disable-next-line react/no-array-index-key
             <React.Fragment key={i}>
-                <Article dangerouslySetInnerHTML={{ __html: article.html }} />
+                <Article data-part={i + 1} dangerouslySetInnerHTML={{ __html: article.html }} />
                 {answers[i] != null && (
                     <Answer>
                         Your puzzle answer was <code>{answers[i]}</code>.
