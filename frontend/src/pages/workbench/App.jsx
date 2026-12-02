@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import WaitSpinner from '@splunk/react-ui/WaitSpinner';
 import styled, { createGlobalStyle } from 'styled-components';
 import { downloadInput, getAnswers, getEvents, getExamples, getInput, getPuzzle, getSession, getSolutions, getStars } from './api';
 import { AOC, AocFonts, MONO } from './aoc';
-import { dayToOpen, daysInYear, FIRST_YEAR, isUnlocked, latestDay, latestYear, partToOpen, todayIn } from './dates';
-import { useLoad, useStoredState, useUrlState } from './hooks';
+import { dayToOpen, daysInYear, partToOpen, todayIn } from './dates';
+import { useLoad, useStoredState } from './hooks';
+import { locationSearch, parseLocation } from './location';
 import { cleanArticle } from './puzzle';
 import Header from './components/Header';
 import PuzzlePanel from './components/PuzzlePanel';
@@ -132,26 +134,50 @@ const Page = styled.div`
     color: ${AOC.text};
 `;
 
-const DEFAULT_YEAR = String(latestYear());
-const isYear = (v) => /^\d{4}$/.test(v) && Number(v) >= FIRST_YEAR && Number(v) <= latestYear();
-const isPart = (v) => v === '1' || v === '2';
-const isVariant = (v) => /^[a-z0-9]+$/.test(v);
+// Where to start: the URL's picks, with the day picked as when picking the year if the URL has
+// none (which needs the year's stars, unless the year's event is on).
+async function startLocation() {
+    const loc = parseLocation(window.location.search);
+    if (loc.day !== null) {
+        return loc;
+    }
+    let stars = null;
+    if (!todayIn(loc.year)) {
+        try {
+            const data = await getStars(loc.year);
+            stars = data.logged_in ? data.stars : null;
+        } catch (e) {
+            // Without the calendar, the newest day opens.
+        }
+    }
+    const day = dayToOpen(loc.year, stars);
+    return { ...loc, day, part: stars ? partToOpen(stars[day]) : null };
+}
 
 export default function App() {
-    const [yearParam, setYearParam] = useUrlState('year', DEFAULT_YEAR, isYear);
-    const year = Number(yearParam);
-    const defaultDay = String(latestDay(year));
-    const [dayParam, setDayParam] = useUrlState('day', defaultDay, (v) => {
-        const d = Number(v);
-        return /^\d{1,2}$/.test(v) && d >= 1 && d <= daysInYear(year) && isUnlocked(year, d);
-    });
-    const day = Number(dayParam);
-    // A part is only kept with the day it was for: without one in the URL, the day is today's,
-    // and an old link's part (say part 2 of yesterday's, solved) doesn't apply to it.
-    const [dayInUrl] = useState(() => new URLSearchParams(window.location.search).has('day'));
-    const [partParam, setPartParam] = useUrlState('part', '1', (v) => dayInUrl && isPart(v));
-    const part = Number(partParam);
-    const [variant, setVariant] = useUrlState('variant', '', isVariant);
+    const [start, setStart] = useState(null);
+    useEffect(() => {
+        startLocation().then(setStart);
+    }, []);
+    return start ? (
+        <Workbench start={start} />
+    ) : (
+        <Page>
+            <FixedBody />
+            <WaitSpinner size="medium" style={{ margin: 'auto' }} />
+        </Page>
+    );
+}
+
+function Workbench({ start }) {
+    const [loc, setLoc] = useState(() => ({ ...start, part: start.part ?? 1 }));
+    const { year, day, part, variant } = loc;
+    useEffect(() => {
+        const url = new URL(window.location.href);
+        url.search = locationSearch(url.search, loc);
+        window.history.replaceState(window.history.state, '', url);
+    }, [loc]);
+    const setVariant = useCallback((v) => setLoc((l) => ({ ...l, variant: v, depth: 3 })), []);
 
     const session = useLoad((force) => getSession(force), []);
     // Tagged with its day, to tell it from the previous day's while the new one loads.
@@ -221,28 +247,21 @@ export default function App() {
 
     // Opening a day shows its first unsolved part (part two once both are solved): picked from the
     // calendar's stars right away, then from the puzzle's answers once it's in.
-    const partFor = useRef(
-        dayInUrl && new URLSearchParams(window.location.search).has('part') ? null : `${year}-${day}`
-    );
+    const partFor = useRef(start.depth >= 3 ? null : `${year}-${day}`);
     useEffect(() => {
         if (puzzle.data && puzzle.data.key === partFor.current) {
             partFor.current = null;
-            setPartParam(String(partToOpen(puzzle.data.answers?.length)));
+            setLoc((l) => ({ ...l, part: partToOpen(puzzle.data.answers?.length) }));
         } else if (puzzle.error && !puzzle.loading) {
             partFor.current = null;
         }
-    }, [puzzle.data, puzzle.error, puzzle.loading, setPartParam]);
-    const openDay = useCallback(
-        (y, d, dayStars) => {
-            setYearParam(String(y));
-            setDayParam(String(d));
-            setPartParam(String(partToOpen(dayStars)));
-            setVariant('');
-            partFor.current = `${y}-${d}`;
-        },
-        [setYearParam, setDayParam, setPartParam, setVariant]
-    );
-    const setDay = useCallback((d) => openDay(year, Number(d), stars[d]), [openDay, year, stars]);
+    }, [puzzle.data, puzzle.error, puzzle.loading]);
+    // `depth` is 1 when the year was picked, 2 when the day was.
+    const openDay = useCallback((y, d, dayStars, depth) => {
+        setLoc({ year: y, day: d, part: partToOpen(dayStars), variant: '', depth });
+        partFor.current = `${y}-${d}`;
+    }, []);
+    const setDay = useCallback((d) => openDay(year, Number(d), stars[d], 2), [openDay, year, stars]);
 
     // Picking a year opens today's day, else the first with one star, else the first with none,
     // else the newest. The year's stars are only fetched when its total doesn't settle it.
@@ -274,25 +293,21 @@ export default function App() {
             }
             setPendingYear(null);
             const d = dayToOpen(y, byDay);
-            openDay(y, d, byDay?.[d]);
+            openDay(y, d, byDay?.[d], 1);
         },
         [events.data, openDay]
     );
-    const setPart = useCallback(
-        (p) => {
-            partFor.current = null;
-            setPartParam(String(p));
-            setVariant('');
-        },
-        [setPartParam, setVariant]
-    );
+    const setPart = useCallback((p) => {
+        partFor.current = null;
+        setLoc((l) => ({ ...l, part: p, variant: '', depth: 3 }));
+    }, []);
 
     const articles = useMemo(() => {
         const pageURL = `https://adventofcode.com/${year}/day/${day}`;
         return (puzzle.data?.parts || []).map((html) => cleanArticle(html, pageURL));
     }, [puzzle.data, year, day]);
 
-    const solution = useSolution({ year, day, part, variant, onSaved: solutions.reload });
+    const solution = useSolution({ year, day, part, variant, onSaved: solutions.reload, onVariant: setVariant });
     const runner = useRunner({
         year,
         day,

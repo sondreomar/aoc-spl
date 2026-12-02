@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { draftKey, readDraft, writeDraft } from '../src/pages/workbench/drafts.js';
 import { blockReason, boundsText, formatWait, knownWrong } from '../src/pages/workbench/guesses.js';
 import { dayToOpen, daysInYear, isUnlocked, latestDay, latestYear, partToOpen, years } from '../src/pages/workbench/dates.js';
+import { locationSearch, parseLocation } from '../src/pages/workbench/location.js';
 import { answerOf, answerProblem, countInputCalls, inputName, outputText, swapInput, toggleLineComments, verdict } from '../src/pages/workbench/spl.js';
 
 const at = (iso) => Date.parse(iso);
@@ -178,4 +179,22 @@ test('guesses rule out answers before they are submitted', () => {
     assert.equal(boundsText({ low: '400', high: null }), 'above 400');
     assert.equal(boundsText({}), null);
     assert.equal(formatWait(61001), '1:02');
+});
+
+test('the URL keeps picks down the path year > day > part, and drops parts without their day', () => {
+    const now = at('2026-12-03T06:00:00Z');
+    const parse = (search) => parseLocation(search, now);
+    assert.deepEqual(parse(''), { year: 2026, day: null, part: null, variant: '', depth: 0 });
+    assert.equal(parse('?year=2024').depth, 1);
+    assert.deepEqual(parse('?year=2024&part=2'), { year: 2024, day: null, part: null, variant: '', depth: 1 });
+    assert.deepEqual(parse('?day=2'), { year: 2026, day: 2, part: null, variant: '', depth: 2 });
+    assert.equal(parse('?year=2026&day=4').depth, 1); // day 4 isn't unlocked yet
+    assert.deepEqual(parse('?year=2024&day=5&part=1'), { year: 2024, day: 5, part: 1, variant: '', depth: 3 });
+    assert.deepEqual(parse('?year=2024&day=5&variant=alt'), { year: 2024, day: 5, part: 1, variant: 'alt', depth: 3 });
+    assert.equal(parse('?year=2024&day=5&variant=Bad').depth, 2);
+
+    const loc = { year: 2024, day: 5, part: 2, variant: 'alt', depth: 3 };
+    assert.equal(locationSearch('?x=1&part=1', loc), '?x=1&year=2024&day=5&part=2&variant=alt');
+    assert.equal(locationSearch('?year=2024&day=5&part=2', { ...loc, depth: 2 }), '?year=2024&day=5');
+    assert.equal(locationSearch('?year=2024', { ...loc, depth: 0 }), '');
 });

@@ -1,25 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-// State mirrored in the page URL so a view can be linked or bookmarked; defaults are left out.
-export function useUrlState(key, initial, isValid = () => true) {
-    const [value, setValue] = useState(() => {
-        const fromUrl = new URLSearchParams(window.location.search).get(key);
-        return fromUrl !== null && isValid(fromUrl) ? fromUrl : initial;
-    });
-
-    useEffect(() => {
-        const url = new URL(window.location.href);
-        if (value === initial) {
-            url.searchParams.delete(key);
-        } else {
-            url.searchParams.set(key, value);
-        }
-        window.history.replaceState(window.history.state, '', url);
-    }, [key, value, initial]);
-
-    return [value, setValue];
-}
-
 /**
  * Loads `load()` whenever `deps` change. Returns { data, error, loading, reload, setData }; a
  * result that arrives after the deps changed again is dropped.
