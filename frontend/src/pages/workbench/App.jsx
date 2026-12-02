@@ -146,7 +146,10 @@ export default function App() {
         return /^\d{1,2}$/.test(v) && d >= 1 && d <= daysInYear(year) && isUnlocked(year, d);
     });
     const day = Number(dayParam);
-    const [partParam, setPartParam] = useUrlState('part', '1', isPart);
+    // A part is only kept with the day it was for: without one in the URL, the day is today's,
+    // and an old link's part (say part 2 of yesterday's, solved) doesn't apply to it.
+    const [dayInUrl] = useState(() => new URLSearchParams(window.location.search).has('day'));
+    const [partParam, setPartParam] = useUrlState('part', '1', (v) => dayInUrl && isPart(v));
     const part = Number(partParam);
     const [variant, setVariant] = useUrlState('variant', '', isVariant);
 
@@ -218,7 +221,9 @@ export default function App() {
 
     // Opening a day shows its first unsolved part (part two once both are solved): picked from the
     // calendar's stars right away, then from the puzzle's answers once it's in.
-    const partFor = useRef(new URLSearchParams(window.location.search).has('part') ? null : `${year}-${day}`);
+    const partFor = useRef(
+        dayInUrl && new URLSearchParams(window.location.search).has('part') ? null : `${year}-${day}`
+    );
     useEffect(() => {
         if (puzzle.data && puzzle.data.key === partFor.current) {
             partFor.current = null;
