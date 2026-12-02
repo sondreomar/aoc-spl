@@ -54,12 +54,12 @@ remembered in the browser.
 - **Runs:** a card for your input and one per example, each with its latest result (✓/✗ against
   the expected answer, time, job) and the input next to its output. Your input is fetched
   automatically when you're logged in (once per day, as Advent of Code asks). **Run examples**
-  runs every example, **Run all** your input and the examples that have an expected answer. Input and output boxes are up to 20 lines tall and scroll both ways; **Expand** shows
+  runs every example, **Run all** your input and every example. Input and output boxes are up to 20 lines tall and scroll both ways; **Expand** shows
   them side by side on top of the page, scrolling together so grids stay aligned. The answer is the value of a `solution`
   field, if the rows that have one agree on it (one row with a value, or the same value on several,
   as `| eventstats sum(x) as solution` gives; different values are reported as ambiguous). Without
-  a `solution` field, the result must be a single row with a single field (fields starting with
-  `_` don't count), such as `| stats sum(x)`, or there's no answer to check. For an example, every
+  a `solution` field, the result must be a single row with a single field (`_raw` counts too),
+  such as `| stats sum(x)`, or there's no answer to check. For an example, every
   `inputaoc YYYY-DD.txt` for the day is swapped for the example's file in the search that's run;
   the saved file isn't changed.
 - **Submitting:** until a part is answered, your input's card says **Unanswered** and, after a

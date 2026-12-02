@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { draftKey, readDraft, writeDraft } from '../src/pages/workbench/drafts.js';
 import { blockReason, boundsText, formatWait, knownWrong } from '../src/pages/workbench/guesses.js';
 import { dayToOpen, daysInYear, isUnlocked, latestDay, latestYear, partToOpen, years } from '../src/pages/workbench/dates.js';
-import { answerOf, answerProblem, countInputCalls, inputName, outputFields, outputText, swapInput, toggleLineComments, verdict } from '../src/pages/workbench/spl.js';
+import { answerOf, answerProblem, countInputCalls, inputName, outputText, swapInput, toggleLineComments, verdict } from '../src/pages/workbench/spl.js';
 
 const at = (iso) => Date.parse(iso);
 
@@ -70,14 +70,15 @@ test('answer is the solution field, else the only value of one row of one field'
         value: '42',
         rows: [0],
     });
-    assert.deepEqual(answerOf({ fields: [{ name: '_time' }, { name: 'sum(x)' }], rows: [['1', '7']] }), {
+    assert.deepEqual(answerOf({ fields: [{ name: 'sum(x)' }], rows: [['7']] }), {
         field: 'sum(x)',
         value: '7',
         rows: [0],
     });
     assert.equal(answerOf({ fields: ['x'], rows: [[['a', 'b']]] }).value, 'a b');
     assert.equal(answerOf({ fields: ['x'], rows: [] }), null);
-    assert.equal(answerOf({ fields: ['_raw'], rows: [['x']] }), null);
+    assert.equal(answerOf({ fields: ['_raw'], rows: [['x']] }).value, 'x');
+    assert.equal(answerOf({ fields: ['_time', 'sum(x)'], rows: [['1', '7']] }), null);
     assert.equal(answerOf({ fields: ['x', 'y'], rows: [['1', '2']] }), null);
     assert.equal(answerOf({ fields: ['x'], rows: [['1'], ['2']] }), null);
     assert.equal(answerOf({ fields: ['x'], rows: [['1']], resultCount: 1200 }), null);
@@ -112,7 +113,6 @@ test('output text shows grids as rows or as multivalue lines', () => {
     assert.equal(outputText(multi, 'grid'), '#..\n.^.\n\n..#\nX..');
     assert.equal(outputText({ fields: ['x'], rows: [[null], ['a']] }, 'x'), '\na');
     assert.equal(outputText(rows, 'missing'), '');
-    assert.deepEqual(outputFields(['_time', '_raw', 'grid', '_cd']), ['_raw', 'grid']);
 });
 
 test('comments lines like the search bar, and uncomments them when all are commented', () => {

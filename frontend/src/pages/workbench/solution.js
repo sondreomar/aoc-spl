@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSolution, saveSolution } from './api';
 import { draftKey, readDraft, writeDraft } from './drafts';
 import { runSearch } from './jobs';
-import { answerOf, countInputCalls, hasExpected, inputName, solutionTemplate, swapInput, verdict } from './spl';
+import { answerOf, countInputCalls, inputName, solutionTemplate, swapInput, verdict } from './spl';
 
 const DRAFT_WRITE_DELAY = 500; // ms
 
@@ -187,7 +187,7 @@ export function useRunner({ year, day, part, solution, input, examples, answers 
         }
     };
 
-    const runnable = targets.filter((t) => t.available && (t.id === 'input' || hasExpected(t.expected)));
+    const runnable = targets.filter((t) => t.available);
     const runAll = () => runnable.forEach(run);
     // Every example the solution can be swapped onto, with or without an expected answer.
     const exampleTargets = targets.filter((t) => t.id !== 'input' && t.available);

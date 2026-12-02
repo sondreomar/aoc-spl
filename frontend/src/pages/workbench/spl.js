@@ -53,8 +53,7 @@ function solutionValues(names, rows) {
  * The answer in `search/jobs` results (output_mode=json_rows), by a strict rule:
  * - with a `solution` field: its value, if every row that has one agrees (one row with a value,
  *   or the same value on several, as `eventstats ... as solution` gives);
- * - else the only value of a result that's exactly one row of one field (fields starting with `_`
- *   don't count);
+ * - else the only value of a result that's exactly one row of one field (`_raw` included);
  * - else none (see answerProblem).
  * `fields` gives the order, which JavaScript objects don't keep reliably. Returns
  * { field, value, rows } (rows: the indexes the value comes from) or null.
@@ -70,11 +69,10 @@ export function answerOf({ fields = [], rows = [], resultCount }) {
             ? { field: SOLUTION_FIELD, value: solutions.values[0], rows: solutions.rows }
             : null;
     }
-    const visible = names.filter((name) => !name.startsWith('_'));
-    if ((resultCount ?? rows.length) !== 1 || visible.length !== 1) {
+    if ((resultCount ?? rows.length) !== 1 || names.length !== 1) {
         return null;
     }
-    return { field: visible[0], value: joined(rows[0][names.indexOf(visible[0])]), rows: [0] };
+    return { field: names[0], value: joined(rows[0][0]), rows: [0] };
 }
 
 /**
@@ -107,8 +105,8 @@ export function verdict(expected, answer) {
     return answer != null && String(answer).trim() === String(expected).trim();
 }
 
-// Fields worth showing as output: everything but Splunk's internal `_` fields, except `_raw`.
-export const outputFields = (fields = []) => fieldNames(fields).filter((name) => name === '_raw' || !name.startsWith('_'));
+// The results' field names, in order.
+export const outputFields = (fields = []) => fieldNames(fields);
 
 /**
  * One field of every row as plain text, so a grid built as rows or as a multivalue field shows as a
