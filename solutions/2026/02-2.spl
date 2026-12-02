@@ -1,0 +1,30 @@
+| inputaoc 2026-02.txt
+
+``` repeat waypoint colors to maximize distance ```
+| eval
+    x = split(_raw, ""),
+    x = mvappend(
+        mvfilter(x == "r"),
+        mvfilter(x == "v"),
+        mvfilter(x == "b"),
+        mvfilter(x == "g"),
+        mvfilter(x == "y"),
+        mvfilter(x == "o")
+    )
+
+``` regex walk the path ```
+| eval
+    path = "oygbvr", ``` move r to end since we start on r ```
+    solution = 0
+| foreach mode=multivalue x [
+    | eval
+        ``` capture characters up to and including x ```
+        walk = replace(
+            path,
+            printf("(.*%s).*", '<<ITEM>>'),
+            "\1"
+        ),
+        ``` move walked path to end of path ```
+        path = substr(path, len(walk) + 1) + walk,
+        solution = solution + len(walk)
+]

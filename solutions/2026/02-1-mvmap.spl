@@ -1,0 +1,21 @@
+| inputaoc 2026-02.txt
+
+``` mvmap to sum distances between pairs ```
+| eval
+    _raw = "r" + _raw, ``` prepend starting position ```
+    waypoints = "roygbv",
+    i = mvrange(1, len(_raw)),
+    solution = sum(mvmap(
+        i,
+        len(replace(
+            waypoints + waypoints,
+            printf(
+                "^[^%s]*%s([^%s]*%s).*",
+                substr(_raw, i, 1),
+                substr(_raw, i, 1),
+                substr(_raw, i + 1, 1),
+                substr(_raw, i + 1, 1)
+            ),
+            "\1"
+        ))
+    ))

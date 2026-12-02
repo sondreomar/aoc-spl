@@ -1,0 +1,18 @@
+| inputaoc 2026-02.txt
+
+``` mvfind walk the path ```
+| eval
+    x = split(_raw, ""),
+    path = split("oygbvr", ""), ``` move r to end since we start on r ```
+    solution = 0
+| foreach mode=multivalue x [
+    | eval
+        ``` find distance to x in path ```
+        dist = mvfind(path, '<<ITEM>>') + 1,
+        ``` move walked path to end of path ```
+        path = mvappend(
+            mvindex(path, dist, -1),
+            mvindex(path, 0, dist - 1)
+        ),
+        solution = solution + dist
+]
