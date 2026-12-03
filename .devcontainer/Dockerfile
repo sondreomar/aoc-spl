@@ -9,5 +9,5 @@ COPY --from=uv --chown=splunk: /uv /uvx /bin/
 
 RUN mkdir -p "$SPLUNK_HOME/etc/system/local" \
     && printf '\n[general]\nsessionTimeout = 365d\n' >>"$SPLUNK_HOME/etc/system/local/server.conf" \
-    && printf '\n[settings]\ntools.sessions.timeout = 525600\nui_inactivity_timeout = 0\n' >>"$SPLUNK_HOME/etc/system/local/web.conf" \
+    && printf '\n[settings]\ntools.sessions.timeout = 525600\n' >>"$SPLUNK_HOME/etc/system/local/web.conf" \
     && printf '\n[email]\nallowedDomainList = example.com\n' >>"$SPLUNK_HOME/etc/system/local/alert_actions.conf"

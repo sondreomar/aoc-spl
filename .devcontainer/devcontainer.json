@@ -6,6 +6,11 @@
     "initializeCommand": "mkdir -p \"${localEnv:HOME}/.config/aocd\"",
     "postCreateCommand": "bash .devcontainer/post_create.sh",
     "postAttachCommand": ".venv/bin/python app/bin/render_app.py",
+    "runArgs": [
+        "--memory=8g",
+        "--memory-swap=8g",
+        "--cpus=4"
+    ],
     "mounts": [
         {
             "source": "${localWorkspaceFolder}/app",
