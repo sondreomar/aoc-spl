@@ -47,7 +47,8 @@ remembered in the browser.
   load part 2 and update the stars.
 - **Solution:** an SPL editor for `solutions/YYYY/DD-P.spl`, with tabs for the two parts and
   **New variant…** in the variant menu for alternatives (`DD-P-name.spl`). Enter adds a line, Ctrl+S (or **Save**) saves
-  and updates the saved searches, Ctrl+Enter (or **Run all**) runs, and Ctrl+/ comments out the
+  and updates the saved searches, Ctrl+Enter (or **Run all**) runs, Shift+Enter (or **Run
+  examples**) runs the examples, and Ctrl+/ comments out the
   selected lines with ```` ``` ```` as in Splunk's search bar (the key left of right Shift, Ctrl+'
   on Nordic keyboards). Ctrl+Space opens autocomplete (it doesn't pop up while typing). Unsaved
   changes are kept in the browser's storage, so they survive reloads.

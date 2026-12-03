@@ -87,17 +87,18 @@ function addCommentRule(session) {
 
 /**
  * Splunk's search bar editor (Ace with SPL highlighting, autocomplete on Ctrl+Space), set up for multi-line
- * solutions: Enter inserts a newline instead of submitting, Ctrl/Cmd+S calls onSave,
- * Ctrl/Cmd+Enter calls onRun and Ctrl/Cmd+/ comments out the selected lines, as in Splunk's search
- * bar (Ace matches the key's position, so it's Ctrl+' on Nordic keyboards). When `doc` changes (another
- * solution is shown), the undo history starts over, so Ctrl+Z doesn't bring back the previous text.
+ * solutions: Enter inserts a newline instead of submitting, Ctrl/Cmd+S calls onSave, Ctrl/Cmd+Enter
+ * calls onRun, Shift+Enter calls onRunExamples and Ctrl/Cmd+/ comments out the selected lines, as in
+ * Splunk's search bar (Ace matches the key's position, so it's Ctrl+' on Nordic keyboards). When `doc`
+ * changes (another solution is shown), the undo history starts over, so Ctrl+Z doesn't bring back the
+ * previous text.
  */
-export default function SplEditor({ value, doc, onChange, onSave, onRun, enabled = true }) {
+export default function SplEditor({ value, doc, onChange, onSave, onRun, onRunExamples, enabled = true }) {
     const [syntax, setSyntax] = useState();
     const frame = useRef(null);
     const editor = useRef(null);
-    const actions = useRef({ onSave, onRun });
-    actions.current = { onSave, onRun };
+    const actions = useRef({ onSave, onRun, onRunExamples });
+    actions.current = { onSave, onRun, onRunExamples };
     const current = useRef(value);
     current.current = value;
 
@@ -127,6 +128,11 @@ export default function SplEditor({ value, doc, onChange, onSave, onRun, enabled
             exec: () => actions.current.onRun?.(),
         });
         ace.commands.addCommand({
+            name: 'aocRunExamples',
+            bindKey: { win: 'Shift-Enter', mac: 'Shift-Enter' },
+            exec: () => actions.current.onRunExamples?.(),
+        });
+        ace.commands.addCommand({
             name: 'aocComment',
             bindKey: { win: 'Ctrl-/', mac: 'Command-/' },
             exec: (ed) => {
@@ -140,7 +146,7 @@ export default function SplEditor({ value, doc, onChange, onSave, onRun, enabled
             },
         });
         return () => {
-            ace.commands.removeCommands(['aocSave', 'aocRun', 'aocComment']);
+            ace.commands.removeCommands(['aocSave', 'aocRun', 'aocRunExamples', 'aocComment']);
         };
     }, []);
 

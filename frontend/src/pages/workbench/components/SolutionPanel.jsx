@@ -204,6 +204,7 @@ export default function SolutionPanel({ year, day, part, variant, onPart, onVari
                         label={`Run examples (${runner.exampleTargets.length})`}
                         disabled={!runner.exampleTargets.length}
                         onClick={runner.runExamples}
+                        title="Shift+Enter"
                     />
                     <TextButton
                         primary
@@ -256,7 +257,14 @@ export default function SolutionPanel({ year, day, part, variant, onPart, onVari
                     </Message>
                 )}
                 {loaded ? (
-                    <SplEditor value={text} doc={key} onChange={setText} onSave={save} onRun={runner.runAll} />
+                    <SplEditor
+                        value={text}
+                        doc={key}
+                        onChange={setText}
+                        onSave={save}
+                        onRun={runner.runAll}
+                        onRunExamples={runner.runExamples}
+                    />
                 ) : (
                     !loadError && <WaitSpinner size="medium" />
                 )}
