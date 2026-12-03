@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { deleteSolution, getSolution, renameSolution, saveSolution } from './api';
 import { draftKey, readDraft, writeDraft } from './drafts';
-import { runSearch } from './jobs';
+import { isCancelled, runSearch } from './jobs';
 import { answerOf, countInputCalls, inputName, solutionTemplate, swapInput, verdict } from './spl';
 
 const DRAFT_WRITE_DELAY = 500; // ms
@@ -189,6 +189,7 @@ export const isForPart = (example, part) => example.parts.includes(part);
 export function useRunner({ year, day, part, solution, input, examples, answers }) {
     const { key, text } = solution;
     const [results, setResults] = useState({}); // `${key}|${target id}` -> result
+    const controllers = useRef({}); // `${key}|${target id}` -> AbortController of a queued or running job
 
     const calls = countInputCalls(text, year, day);
     const realInput = inputName(year, day);
@@ -220,13 +221,23 @@ export function useRunner({ year, day, part, solution, input, examples, answers 
     const run = async (target) => {
         const resultKey = `${key}|${target.id}`;
         const spl = target.id === 'input' ? text : swapInput(text, year, day, target.file).spl;
+        controllers.current[resultKey]?.abort();
+        const controller = new AbortController();
+        controllers.current[resultKey] = controller;
+        // A newer run of the same target owns its result.
+        const update = (change) => {
+            if (controllers.current[resultKey] === controller) {
+                setResult(resultKey, change);
+            }
+        };
         setResult(resultKey, { state: 'queued', text, sid: null, error: null });
         try {
             const job = await runSearch(spl, {
-                onStart: (sid) => setResult(resultKey, { state: 'running', sid }),
+                onStart: (sid) => update({ state: 'running', sid }),
+                signal: controller.signal,
             });
             const answer = answerOf(job);
-            setResult(resultKey, {
+            update({
                 state: 'done',
                 sid: job.sid,
                 answer,
@@ -237,9 +248,25 @@ export function useRunner({ year, day, part, solution, input, examples, answers 
                 ok: answer ? verdict(target.expected, answer.value) : null, // no answer, nothing to compare
             });
         } catch (e) {
-            setResult(resultKey, { state: 'error', error: e.message, sid: e.sid || null, ok: false });
+            if (isCancelled(e)) {
+                // Splunk deletes a cancelled job, so there's none to link to.
+                update({ state: 'cancelled', sid: null });
+            } else {
+                update({ state: 'error', error: e.message, sid: e.sid || null, ok: false });
+            }
+        } finally {
+            if (controllers.current[resultKey] === controller) {
+                delete controllers.current[resultKey];
+            }
         }
     };
+
+    const cancel = (target) => controllers.current[`${key}|${target.id}`]?.abort();
+
+    const resultOf = (target) => results[`${key}|${target.id}`];
+    // Targets with a queued or running job, which Cancel all stops.
+    const busy = targets.filter((t) => ['queued', 'running'].includes(resultOf(t)?.state));
+    const cancelAll = () => busy.forEach(cancel);
 
     const runnable = targets.filter((t) => t.available);
     const runAll = () => runnable.forEach(run);
@@ -247,7 +274,18 @@ export function useRunner({ year, day, part, solution, input, examples, answers 
     const exampleTargets = targets.filter((t) => t.id !== 'input' && t.available);
     const runExamples = () => exampleTargets.forEach(run);
 
-    const resultOf = (target) => results[`${key}|${target.id}`];
-
-    return { targets, resultOf, run, runnable, runAll, exampleTargets, runExamples, calls, realInput };
+    return {
+        targets,
+        resultOf,
+        run,
+        cancel,
+        busy,
+        cancelAll,
+        runnable,
+        runAll,
+        exampleTargets,
+        runExamples,
+        calls,
+        realInput,
+    };
 }

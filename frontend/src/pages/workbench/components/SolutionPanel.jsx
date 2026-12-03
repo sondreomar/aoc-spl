@@ -197,6 +197,9 @@ export default function SolutionPanel({ year, day, part, variant, onPart, onVari
                         onClick={save}
                         title={`Save ${file} (Ctrl+S)`}
                     />
+                    {runner.busy.length > 0 && (
+                        <TextButton label={`Cancel all (${runner.busy.length})`} onClick={runner.cancelAll} />
+                    )}
                     <TextButton
                         label={`Run examples (${runner.exampleTargets.length})`}
                         disabled={!runner.exampleTargets.length}

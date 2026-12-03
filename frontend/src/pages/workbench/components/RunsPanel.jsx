@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import styled, { css } from 'styled-components';
 import Dropdown from '@splunk/react-ui/Dropdown';
 import Menu from '@splunk/react-ui/Menu';
@@ -247,7 +247,47 @@ const plural = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`
 
 const shorten = (value, max = 40) => (value.length > max ? `${value.slice(0, max)}…` : value);
 
-const cell = (value) => (Array.isArray(value) ? value.join('\n') : (value ?? ''));
+// Cells show at most this many lines (multivalue values or lines of text) of this many characters
+// until clicked, so big multivalue fields don't flood the page.
+const CELL_LINES = 10;
+const CELL_CHARS = 200;
+
+const full = (value) => (Array.isArray(value) ? value.join('\n') : String(value ?? ''));
+
+// { text, clipped, more }: more is how many lines are left out (null: some, but not counted).
+function cell(value) {
+    const lines = Array.isArray(value) ? value : String(value ?? '').split('\n', CELL_LINES + 1);
+    const kept = lines.slice(0, CELL_LINES).map((line) => String(line ?? ''));
+    const shown = kept.map((line) => shorten(line, CELL_CHARS));
+    // A split stops early, so a long text's line count is only known as "more".
+    const more = Array.isArray(value) ? Math.max(lines.length - CELL_LINES, 0) : lines.length > CELL_LINES ? null : 0;
+    const clipped = more !== 0 || kept.some((line) => line.length > CELL_CHARS);
+    return { text: shown.join('\n'), clipped, more };
+}
+
+const CellToggle = styled(SectionButton)`
+    font-size: ${variables.fontSizeSmall};
+`;
+
+function Cell({ value }) {
+    const [open, setOpen] = useState(false);
+    const { text, clipped, more } = cell(value);
+    if (!clipped) {
+        return <Pre>{text}</Pre>;
+    }
+    let label = 'show less';
+    if (!open) {
+        label = more ? `… ${more.toLocaleString()} more` : `… show all`;
+    }
+    return (
+        <>
+            <Pre>{open ? full(value) : text}</Pre>
+            <CellToggle type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+                {label}
+            </CellToggle>
+        </>
+    );
+}
 
 /** Why a finished run has no answer (see answerOf in spl.js). */
 function NoAnswer({ result }) {
@@ -297,6 +337,8 @@ function RunSummary({ target, result, text, showExpected, inline, lead }) {
         );
     } else if (result.state === 'error') {
         status = <Verdict $ok={false}>✗ Failed</Verdict>;
+    } else if (result.state === 'cancelled') {
+        status = <Muted>Cancelled</Muted>;
     } else {
         status = (
             <>
@@ -371,6 +413,10 @@ function RunSummary({ target, result, text, showExpected, inline, lead }) {
 
 /** A run's results as monospace text, one field at a time (grids show as they are). */
 function Output({ result, field: chosen, onField, fill, boxRef, onScroll }) {
+    const done = result?.state === 'done';
+    const fields = done ? outputFields(result.fields) : [];
+    const field = fields.includes(chosen) ? chosen : done ? (answerOf(result)?.field ?? fields[0]) : null;
+    const text = useMemo(() => (done ? outputText(result, field) : ''), [done, result, field]);
     let controls = null;
     let body;
     if (!result) {
@@ -379,9 +425,9 @@ function Output({ result, field: chosen, onField, fill, boxRef, onScroll }) {
         body = <WaitSpinner />;
     } else if (result.state === 'error') {
         body = <ErrorText>{result.error}</ErrorText>;
+    } else if (result.state === 'cancelled') {
+        body = <Muted>Cancelled</Muted>;
     } else {
-        const fields = outputFields(result.fields);
-        const field = fields.includes(chosen) ? chosen : (answerOf(result)?.field ?? fields[0]);
         controls = (
             <>
                 {fields.length > 1 && (
@@ -400,8 +446,7 @@ function Output({ result, field: chosen, onField, fill, boxRef, onScroll }) {
                 {result.resultCount > result.rows.length && <Small>first {MAX_ROWS} rows</Small>}
             </>
         );
-        body =
-            !result.rows.length || !fields.length ? <Muted>No results</Muted> : <Pre>{outputText(result, field)}</Pre>;
+        body = !result.rows.length || !fields.length ? <Muted>No results</Muted> : <Pre>{text}</Pre>;
     }
     const { io } = useContext(Sections);
     const header = (
@@ -433,7 +478,7 @@ function Output({ result, field: chosen, onField, fill, boxRef, onScroll }) {
  * Every field of a run's results: rows are numbered, the header row sticks to the top of the box
  * and the cells the answer comes from stand out.
  */
-function Results({ result, fill }) {
+const Results = memo(function Results({ result, fill }) {
     const fields = outputFields(result.fields);
     const names = (result.fields || []).map((f) => (typeof f === 'string' ? f : f.name));
     const shown = fields.map((name) => names.indexOf(name));
@@ -460,7 +505,7 @@ function Results({ result, fill }) {
                                 ))}
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody key={result.sid}>
                             {result.rows.map((row, i) => (
                                 // eslint-disable-next-line react/no-array-index-key
                                 <tr key={i}>
@@ -473,7 +518,7 @@ function Results({ result, fill }) {
                                             className={isAnswer(i, fields[j]) ? 'answer' : undefined}
                                             title={isAnswer(i, fields[j]) ? 'The answer' : undefined}
                                         >
-                                            <Pre>{cell(row[index])}</Pre>
+                                            <Cell value={row[index]} />
                                         </td>
                                     ))}
                                 </tr>
@@ -484,7 +529,7 @@ function Results({ result, fill }) {
             )}
         </>
     );
-}
+});
 
 // Two boxes that scroll together, so a grid in the input and the same grid in the output stay aligned.
 function useLinkedScroll() {
@@ -550,17 +595,37 @@ function ExpandedModal({ open, onClose, title, summary, inputText, result, field
  * Folded, it's one line with the latest result; Expand shows input and output large, on top of
  * everything.
  */
-function RunCard({ target, result, text, onRun, input, inputText, actions, more, lead, showExpected = true }) {
-    const [field, setField] = useState(null); // shown as text; null: the answer's, else the first
+function RunCard({
+    target,
+    result,
+    text,
+    onRun,
+    onCancel,
+    input,
+    inputText,
+    actions,
+    more,
+    lead,
+    showExpected = true,
+    field: sharedField,
+    onField,
+}) {
+    const [ownField, setOwnField] = useState(null); // shown as text; null: the answer's, else the first
+    // Given a field and onField, the choice is shared with other cards (the examples).
+    const field = onField ? sharedField : ownField;
+    const setField = onField || setOwnField;
     const [expanded, setExpanded] = useState(false);
     const busy = result?.state === 'queued' || result?.state === 'running';
     const summary = <RunSummary target={target} result={result} text={text} showExpected={showExpected} lead={lead} />;
     const [folded, setFolded] = useStoredState(`aoc-workbench-sections-${target.id}`, {});
-    const sections = {
-        io: !folded.io,
-        table: !folded.table,
-        toggle: (section) => setFolded((f) => ({ ...f, [section]: !f[section] })),
-    };
+    const sections = useMemo(
+        () => ({
+            io: !folded.io,
+            table: !folded.table,
+            toggle: (section) => setFolded((f) => ({ ...f, [section]: !f[section] })),
+        }),
+        [folded, setFolded],
+    );
     return (
         <Sections.Provider value={sections}>
             <FoldCard
@@ -576,12 +641,16 @@ function RunCard({ target, result, text, onRun, input, inputText, actions, more,
                     </>
                 }
                 always={
-                    <TextButton
-                        label="Run"
-                        disabled={!target.available || busy}
-                        title={target.available ? undefined : target.why}
-                        onClick={() => onRun(target)}
-                    />
+                    busy ? (
+                        <TextButton label="Cancel" onClick={() => onCancel(target)} />
+                    ) : (
+                        <TextButton
+                            label="Run"
+                            disabled={!target.available}
+                            title={target.available ? undefined : target.why}
+                            onClick={() => onRun(target)}
+                        />
+                    )
                 }
             >
                 {summary}
@@ -727,7 +796,22 @@ function ExampleInput({ value, onChange, error }) {
  * An example: its answers and input are editable, next to the latest run's output. A new one
  * isn't saved (or runnable) until Save.
  */
-function ExampleCard({ year, day, part, example, target, result, text, onRun, onSaved, onDeleted, onDiscard }) {
+function ExampleCard({
+    year,
+    day,
+    part,
+    example,
+    target,
+    result,
+    text,
+    onRun,
+    onCancel,
+    onSaved,
+    onDeleted,
+    onDiscard,
+    outputField,
+    onOutputField,
+}) {
     const [draft, setDraft] = useState(example);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(null);
@@ -854,11 +938,14 @@ function ExampleCard({ year, day, part, example, target, result, text, onRun, on
             result={result}
             text={text}
             onRun={onRun}
+            onCancel={onCancel}
             lead={lead}
             more={more}
             input={input}
             inputText={draft.input}
             showExpected={false}
+            field={outputField}
+            onField={onOutputField}
         />
     );
 }
@@ -934,6 +1021,8 @@ export default function RunsPanel({ year, day, part, runner, text, input, onInpu
 
     const [own, ...exampleTargets] = runner.targets;
     const ownText = useInputText(year, day, !!input.data?.exists);
+    // The output field picked on one example is shown on all of them.
+    const [exampleField, setExampleField] = useState(null);
 
     return (
         <Submit.Provider value={{ year, day, part, log: answers, onSubmitted }}>
@@ -942,6 +1031,7 @@ export default function RunsPanel({ year, day, part, runner, text, input, onInpu
                 result={runner.resultOf(own)}
                 text={text}
                 onRun={runner.run}
+                onCancel={runner.cancel}
                 inputText={ownText.text}
                 input={
                     <InputSide
@@ -969,8 +1059,11 @@ export default function RunsPanel({ year, day, part, runner, text, input, onInpu
                     result={runner.resultOf(target)}
                     text={text}
                     onRun={runner.run}
+                    onCancel={runner.cancel}
                     onSaved={saved(null)}
                     onDeleted={deleted(target.example.n)}
+                    outputField={exampleField}
+                    onOutputField={setExampleField}
                 />
             ))}
             {drafts.drafts.map((example) => (
