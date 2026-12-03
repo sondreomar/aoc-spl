@@ -1,0 +1,39 @@
+| inputaoc 2026-03.txt
+
+``` extract tree coordinates ```
+| streamstats current=false c as y
+| eval
+    w = len(_raw),
+    i = mvrange(0, w),
+    x = mvmap(i, if(substr(_raw, i + 1, 1) == "#", i, null()))
+
+``` convert 2d coords to 1d ```
+| eval xy = mvmap(x, x + y * w)
+
+``` reduce to one row ```
+| stats
+    values(xy) as xy
+    by w
+
+``` redistribute for each a ```
+| eval a = xy
+| stats
+    values(xy) as xy
+    by w a
+
+``` for each b to the right of a check if inferred c and d are trees ```
+| eval
+    ``` a.b ```
+    ``` ... ```
+    ``` c.d ```
+    b = mvmap(xy, if(xy > a and floor(a / w) == floor(xy / w), xy, null())),
+    squares = mvmap(
+        b,
+        case(
+            !tostring(a + ( b - a ) * w) in (xy), 0, ``` c not in xy ```
+            !tostring(b + ( b - a ) * w) in (xy), 0, ``` d not in xy ```
+            true(),                               1  ``` c & d in xy ```
+        )
+    )
+| stats
+    sum(squares) as solution

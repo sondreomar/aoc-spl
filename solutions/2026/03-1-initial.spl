@@ -1,0 +1,65 @@
+| inputaoc 2026-03.txt
+
+``` extract tree coordinates ```
+| streamstats current=false c as y
+| eval
+    w = len(_raw),
+    i = mvrange(0, w),
+    x = mvmap(i, if(substr(_raw, i + 1, 1) == "#", i, null()))
+
+``` convert 2d coords to 1d ```
+| eval xy = mvmap(x, x + y * w)
+
+``` reduce to one row ```
+| stats
+    values(xy) as xy
+    by w
+
+``` redistribute for each a ```
+| eval
+    a = xy
+| stats
+    values(xy) as xy
+    by w a
+
+``` find trees in b and c ```
+| eval
+    ``` a.b ```
+    ``` ... ```
+    ``` c.. ```
+    b = mvmap(xy, if(floor(a / w) == floor(xy / w), xy, null())),
+    c = mvmap(xy, if(a % w == xy % w, xy, null()))
+
+``` filter out coords where a is not top left ```
+| eval
+    b = mvmap(b, if(b > a, b, null())),
+    c = mvmap(c, if(c > a, c, null()))
+
+``` filter out coords that can't form a square ```
+| eval
+    b_x = mvmap(b, b % w),
+    c_y = mvmap(c, floor(c / w)),
+    xy = mvmap(
+        xy,
+        case(
+            !tostring(xy % w) in (b_x),        null(),
+            !tostring(floor(xy / w)) in (c_y), null(),
+            true(),                            xy
+        )
+    )
+
+``` redistribute to a b c ```
+| stats
+    values(xy) as xy
+    by w a b c
+
+``` check squareness and if d is a tree ```
+| eval
+    ``` a.b ```
+    ``` ... ```
+    ``` c.d ```
+    d = b + c - a
+| where
+    d in (xy) and b - a == ( c - a ) / w
+| stats
+    c as solution
