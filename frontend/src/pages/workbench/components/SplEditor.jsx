@@ -87,11 +87,11 @@ function addCommentRule(session) {
 
 /**
  * Splunk's search bar editor (Ace with SPL highlighting, autocomplete on Ctrl+Space), set up for multi-line
- * solutions: Enter inserts a newline instead of submitting, Ctrl/Cmd+S calls onSave, Ctrl/Cmd+Enter
- * calls onRun, Shift+Enter calls onRunExamples and Ctrl/Cmd+/ comments out the selected lines, as in
- * Splunk's search bar (Ace matches the key's position, so it's Ctrl+' on Nordic keyboards). When `doc`
- * changes (another solution is shown), the undo history starts over, so Ctrl+Z doesn't bring back the
- * previous text.
+ * solutions: Enter inserts a newline instead of submitting, `|` and `[` don't start new lines, Ctrl/Cmd+S
+ * calls onSave, Ctrl/Cmd+Enter calls onRun, Shift+Enter calls onRunExamples and Ctrl/Cmd+/ comments
+ * out the selected lines, as in Splunk's search bar (Ace matches the key's position, so it's Ctrl+' on
+ * Nordic keyboards). When `doc` changes (another solution is shown), the undo history starts over, so
+ * Ctrl+Z doesn't bring back the previous text.
  */
 export default function SplEditor({ value, doc, onChange, onSave, onRun, onRunExamples, enabled = true }) {
     const [syntax, setSyntax] = useState();
@@ -197,6 +197,7 @@ export default function SplEditor({ value, doc, onChange, onSave, onRun, onRunEx
                 minLines={14}
                 showLineNumbers
                 searchAssistant
+                autoFormat={false}
                 autoFormatPipes={false}
                 ariaLabel="SPL solution"
                 placeholder="| inputaoc YYYY-DD.txt ..."
