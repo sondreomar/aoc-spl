@@ -2,7 +2,7 @@
 // its year, a picked part its day. Whatever is below the last pick is picked again on each load
 // (the day by dayToOpen, the part by partToOpen), so it can change, say once you solve part one.
 
-import { FIRST_YEAR, daysInYear, isUnlocked, latestYear } from './dates.js';
+import { FIRST_YEAR, daysInYear, isUnlocked, latestYear, partsOn } from './dates.js';
 
 const KEYS = ['year', 'day', 'part', 'variant'];
 export const VARIANT_RE = /^[a-z0-9]+$/;
@@ -27,7 +27,7 @@ export function parseLocation(search, now = Date.now()) {
     }
     const part = query.get('part');
     const variant = query.get('variant') ?? '';
-    if (part === '1' || part === '2') {
+    if (part === '1' || (part === '2' && partsOn(loc.year, loc.day) === 2)) {
         loc.part = Number(part);
         loc.depth = 3;
     }

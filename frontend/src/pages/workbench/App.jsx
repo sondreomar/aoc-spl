@@ -3,7 +3,7 @@ import WaitSpinner from '@splunk/react-ui/WaitSpinner';
 import styled, { createGlobalStyle } from 'styled-components';
 import { downloadInput, getAnswers, getEvents, getExamples, getInput, getPuzzle, getSession, getSolutions, getStars } from './api';
 import { AOC, AocFonts, MONO } from './aoc';
-import { dayToOpen, daysInYear, partToOpen, todayIn } from './dates';
+import { dayToOpen, daysInYear, partToOpen, partsOn, todayIn } from './dates';
 import { useLoad, useStoredState } from './hooks';
 import { locationSearch, parseLocation } from './location';
 import { cleanArticle } from './puzzle';
@@ -151,7 +151,7 @@ async function startLocation() {
         }
     }
     const day = dayToOpen(loc.year, stars);
-    return { ...loc, day, part: stars ? partToOpen(stars[day]) : null };
+    return { ...loc, day, part: stars ? partToOpen(stars[day], partsOn(loc.year, day)) : null };
 }
 
 export default function App() {
@@ -251,14 +251,14 @@ function Workbench({ start }) {
     useEffect(() => {
         if (puzzle.data && puzzle.data.key === partFor.current) {
             partFor.current = null;
-            setLoc((l) => ({ ...l, part: partToOpen(puzzle.data.answers?.length) }));
+            setLoc((l) => ({ ...l, part: partToOpen(puzzle.data.answers?.length, partsOn(l.year, l.day)) }));
         } else if (puzzle.error && !puzzle.loading) {
             partFor.current = null;
         }
     }, [puzzle.data, puzzle.error, puzzle.loading]);
     // `depth` is 1 when the year was picked, 2 when the day was.
     const openDay = useCallback((y, d, dayStars, depth) => {
-        setLoc({ year: y, day: d, part: partToOpen(dayStars), variant: '', depth });
+        setLoc({ year: y, day: d, part: partToOpen(dayStars, partsOn(y, d)), variant: '', depth });
         partFor.current = `${y}-${d}`;
     }, []);
     const setDay = useCallback((d) => openDay(year, Number(d), stars[d], 2), [openDay, year, stars]);
@@ -355,6 +355,7 @@ function Workbench({ start }) {
                                 day={day}
                                 puzzle={puzzle}
                                 articles={articles}
+                                stars={stars[day]}
                                 onRefresh={() => {
                                     puzzle.reload(true);
                                     starsLoad.reload(true);

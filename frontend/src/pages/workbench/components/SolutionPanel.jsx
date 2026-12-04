@@ -8,6 +8,7 @@ import WaitSpinner from '@splunk/react-ui/WaitSpinner';
 import { variables } from '@splunk/themes';
 import styled from 'styled-components';
 import { AOC, MONO, glow } from '../aoc';
+import { partsOn } from '../dates';
 import SplEditor from './SplEditor';
 import { BarActions, ColumnBar, ColumnScroll, Mono, Muted, TextButton } from './layout';
 
@@ -218,7 +219,7 @@ export default function SolutionPanel({ year, day, part, variant, onPart, onVari
             <ColumnScroll>
                 <PartHeader>
                     <PartTabs role="tablist" aria-label="Part">
-                        {[1, 2].map((p) => (
+                        {[1, 2].slice(0, partsOn(year, day)).map((p) => (
                             <PartTab key={p} type="button" role="tab" aria-selected={p === part} onClick={() => onPart(p)}>
                                 --- Part {p === 1 ? 'One' : 'Two'} ---
                             </PartTab>

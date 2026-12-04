@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { draftKey, readDraft, writeDraft } from '../src/pages/workbench/drafts.js';
 import { blockReason, boundsText, formatWait, knownWrong } from '../src/pages/workbench/guesses.js';
-import { dayToOpen, daysInYear, isUnlocked, latestDay, latestYear, partToOpen, years } from '../src/pages/workbench/dates.js';
+import { dayToOpen, daysInYear, isUnlocked, latestDay, latestYear, partToOpen, partsOn, years } from '../src/pages/workbench/dates.js';
 import { locationSearch, parseLocation } from '../src/pages/workbench/location.js';
 import { answerOf, answerProblem, countInputCalls, inputName, outputText, swapInput, toggleLineComments, verdict } from '../src/pages/workbench/spl.js';
 
@@ -35,7 +35,13 @@ test('picking a year opens today, else the first half-solved, unsolved or newest
 });
 
 test('a day opens on its first unsolved part, or part two when solved', () => {
-    assert.deepEqual([0, 1, 2, undefined].map(partToOpen), [1, 2, 2, 1]);
+    assert.deepEqual([0, 1, 2, undefined].map((stars) => partToOpen(stars)), [1, 2, 2, 1]);
+});
+
+test('the last day of a year only has part one', () => {
+    assert.deepEqual([[2024, 24], [2024, 25], [2025, 11], [2025, 12]].map(([y, d]) => partsOn(y, d)), [2, 1, 2, 1]);
+    assert.deepEqual([0, 1, 2].map((stars) => partToOpen(stars, 1)), [1, 1, 1]);
+    assert.equal(parseLocation('?year=2024&day=25&part=2', at('2026-12-03T06:00:00Z')).depth, 2);
 });
 
 test('swaps the current day in every inputaoc call, keeping options', () => {

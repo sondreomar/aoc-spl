@@ -7,6 +7,7 @@ import { createExample } from '../api';
 import FoldCard from './FoldCard';
 import { PUZZLE_ATTR } from './RunsPanel';
 import { AOC, MONO, glow } from '../aoc';
+import { partsOn } from '../dates';
 import { Stars, TextButton } from './layout';
 
 // The site's inline code: a small dark box behind the text.
@@ -211,9 +212,10 @@ function useCodeBlockButton({ year, day, examples }) {
 
 /**
  * The puzzle text and your answers, in a card that folds to its answers. `articles`: the puzzle's
- * parts, sanitized by cleanArticle (puzzle.js).
+ * parts, sanitized by cleanArticle (puzzle.js). `stars`: the day's stars from the calendar, which
+ * has the last day's second star (it has no answer of its own).
  */
-export default function PuzzlePanel({ year, day, puzzle, articles, onRefresh, examples }) {
+export default function PuzzlePanel({ year, day, puzzle, articles, stars, onRefresh, examples }) {
     const answers = puzzle.data?.answers || [];
     const blocks = useCodeBlockButton({ year, day, examples });
 
@@ -254,7 +256,7 @@ export default function PuzzlePanel({ year, day, puzzle, articles, onRefresh, ex
             title={
                 <PuzzleTitle>
                     {puzzle.data?.title ? `--- Day ${day}: ${puzzle.data.title} ---` : `Day ${day}`}{' '}
-                    <Stars n={answers.length} />
+                    <Stars n={Math.max(answers.length, Number(stars || 0))} />
                 </PuzzleTitle>
             }
             aria-label="Puzzle"
@@ -272,7 +274,7 @@ export default function PuzzlePanel({ year, day, puzzle, articles, onRefresh, ex
                 {blocks.button}
             </Wrapper>
             {blocks.error && <Message type="error">{blocks.error}</Message>}
-            {puzzle.data && answers.length === 1 && articles.length === 1 && (
+            {puzzle.data && answers.length === 1 && articles.length === 1 && partsOn(year, day) === 2 && (
                 <Message type="info">Part 2 appears after you solve part 1. Refresh to load it.</Message>
             )}
         </FoldCard>

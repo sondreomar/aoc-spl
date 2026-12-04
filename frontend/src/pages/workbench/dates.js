@@ -61,7 +61,12 @@ export function dayToOpen(year, stars, now = Date.now()) {
     return last;
 }
 
-// The part to open on a day with `stars`: the first unsolved one, or part two when both are.
-export const partToOpen = (stars) => (Number(stars || 0) >= 1 ? 2 : 1);
+// How many puzzle parts a day has: the last day only has part one (its second star comes free
+// once you have all the others).
+export const partsOn = (year, day) => (day === daysInYear(year) ? 1 : 2);
+
+// The part to open on a day with `stars` and `parts` parts: the first unsolved one, or the last
+// part when all are solved.
+export const partToOpen = (stars, parts = 2) => Math.min(Number(stars || 0) + 1, parts);
 
 export const pad = (day) => String(day).padStart(2, '0');

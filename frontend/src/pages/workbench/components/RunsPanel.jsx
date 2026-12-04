@@ -16,6 +16,7 @@ import { jobURL, MAX_ROWS } from '../jobs';
 import { SOLUTION_FIELD, answerOf, answerProblem, hasExpected, outputFields, outputText } from '../spl';
 import { knownWrong } from '../guesses';
 import { isForPart } from '../solution';
+import { partsOn } from '../dates';
 import FoldCard from './FoldCard';
 import SubmitAnswer from './SubmitAnswer';
 import { ErrorText, Mono, Muted, Panel, TextButton, Toolbar } from './layout';
@@ -898,7 +899,7 @@ function ExampleCard({
     const more = (
         <Dropdown toggle={<TextButton label="..." aria-label="More actions" />}>
             <Menu>
-                {parts.includes(other) ? (
+                {partsOn(year, day) === 1 ? null : parts.includes(other) ? (
                     <Menu.Item onClick={() => setParts([other])} disabled={busy}>
                         Use for part {other} only
                     </Menu.Item>
@@ -975,7 +976,7 @@ function OtherExamples({ year, day, part, examples, onSaved }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(null);
     const others = (examples.data || []).filter((x) => !isForPart(x, part));
-    if (!others.length) {
+    if (!others.length || partsOn(year, day) === 1) {
         return null;
     }
     const use = async (example) => {
