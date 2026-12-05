@@ -1,0 +1,39 @@
+| inputaoc 2026-04.txt
+
+``` distribute to each possible length ```
+| eval length = mvrange(1, len(_raw) + 1)
+| streamstats c as id
+| stats c as _ by id _raw length
+
+``` store known colors in buckets for each i % length ```
+| eval
+    x = split(_raw, ""),
+    i = mvrange(0, mvcount(x)),
+    buckets = mvmap(mvrange(0, length), "")
+| foreach mode=multivalue i [
+    | eval
+        i = '<<ITEM>>',
+        b = i % length,
+        ``` reassemble the bucket array with each update ```
+        buckets = mvappend(
+            if(b != 0, mvindex(buckets, 0, b - 1), null()),
+            mvindex(buckets, i % length) + coalesce(nullif(mvindex(x, i), "?"), ""),
+            if(b + 1 < length, mvindex(buckets, b + 1, length), null())
+        )
+]
+
+``` count the number of distinct colors in each bucket ```
+| eval
+    n_colors_by_bucket = mvmap(
+        buckets,
+        coalesce(mvcount(mvdedup(split(buckets, ""))), 0)
+    )
+
+``` find shortest length where no bucket has more than one color ```
+| where
+    max(n_colors_by_bucket) <= 1
+| stats
+    min(length) as solution
+    by id
+| stats
+    sum(solution) as solution

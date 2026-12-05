@@ -1,0 +1,75 @@
+| inputaoc 2026-04.txt
+
+``` prefix lines with row number ```
+| eventstats c as n
+| streamstats c as i
+| eval _raw = printf("%0".len(n)."d:%s", i, _raw)
+
+``` reduce to one row with values() (list() maxes out at 100) ```
+| stats values(_raw) as _raw
+
+``` remove row prefixes and join all lines ```
+| eval barcode = mvjoin(mvmap(_raw, replace(_raw, "^[^:]+:", "")), "")
+
+``` chunked i = mvrange(0, len(barcode)) due to mvrange 10k limit ```
+| eval
+    length = len(barcode),
+    limit = 10000,
+    chunks = mvrange(0, ceil(length / limit))
+| foreach mode=multivalue chunks [
+    | eval
+        chunk = '<<ITEM>>',
+        i = mvappend(
+            i,
+            mvrange(
+                chunk * limit,
+                min((chunk + 1) * limit, length)
+            )
+        )
+]
+
+``` enumerate known colors ```
+| eval
+    colors = mvzip(i, split(barcode, "")),
+    known_colors = mvfilter(!match(colors, "\?"))
+
+``` split color positions by color ```
+| foreach r o y g b v [
+    | eval
+        <<FIELD>> = mvfilter(match(known_colors, "<<FIELD>>")),
+        <<FIELD>> = mvmap(
+            '<<FIELD>>',
+            replace('<<FIELD>>', ",.*", "")
+        )
+]
+
+``` find shortest length where no bucket has more than one color ```
+| foreach mode=multivalue i [
+    | eval
+        colors_by_bucket = if(
+            isnotnull(solution),
+            null(),
+            mvappend(
+                mvdedup(mvmap(r, r % '<<ITEM>>' . ",r")),
+                mvdedup(mvmap(o, o % '<<ITEM>>' . ",o")),
+                mvdedup(mvmap(y, y % '<<ITEM>>' . ",y")),
+                mvdedup(mvmap(g, g % '<<ITEM>>' . ",g")),
+                mvdedup(mvmap(b, b % '<<ITEM>>' . ",b")),
+                mvdedup(mvmap(v, v % '<<ITEM>>' . ",v"))
+            )
+        ),
+        conflicts = if(
+            isnotnull(solution),
+            null(),
+            mvcount(colors_by_bucket) - mvcount(
+                mvdedup(mvmap(
+                    colors_by_bucket,
+                    replace(colors_by_bucket, ",.*", "")
+                ))
+            )
+        ),
+        solution = case(
+            isnotnull(solution), solution,
+            conflicts == 0,      '<<ITEM>>'
+        )
+]
