@@ -1,0 +1,47 @@
+| inputaoc 2026-05.txt
+
+``` extract buttons ```
+| rex max_match=0 "\[(?<buttons>[^\]]+)\]"
+
+``` for each button press ```
+| foreach 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 [
+    | eval
+        x = coalesce(results, 0), ``` store previous round results as x ```
+        prev_round_count = mvcount(results),
+        results = null() ``` reset results before next round ```
+
+    ``` for each button, apply the operation to all results from the last round ```
+    | foreach mode=multivalue buttons [
+        | eval
+            op = '<<ITEM>>',
+            a = replace(op, "^\D*(\d+).*$", "\1"),
+            b = replace(op, "^.*->(\d+)$", "\1"),
+            candidate = mvmap(
+                x,
+                tostring(case(
+                    match(op, "^\d+$"), if(x == 0, "", x) . a,
+                    match(op, "^\*"),   x * a,
+                    match(op, "^\/"),   floor(x / a),
+                    match(op, "->"),    if(x == 0, b, replace(x, a, b)),
+                    match(op, "oct"),   printf("%o", x),
+                    match(op, "bks"),   coalesce(tonumber(replace(x, "\d$", "")), 0)
+                ))
+            ),
+            ``` add results with at most 4 digits to results ```
+            results = mvdedup(mvappend(
+                results,
+                mvfilter(len(candidate) <= 4)
+            ))
+    ]
+
+    ``` check if number of results have increased since last round ```
+    | eval is_increasing = if(mvcount(results) > prev_round_count, 1, 0)
+
+]
+
+``` fail if results still increasing after loop, too few iterations ```
+| where is_increasing == 0
+| require
+
+``` sum results for solution ```
+| stats sum(results) as solution

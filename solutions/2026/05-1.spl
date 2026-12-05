@@ -1,0 +1,33 @@
+| inputaoc 2026-05.txt
+
+``` extract buttons ```
+| rex max_match=0 "\[(?<buttons>[^\]]+)\]"
+
+``` for each button press ```
+| foreach 0 1 2 [
+    | eval
+        x = coalesce(results, 0), ``` store previous round results as x ```
+        results = null() ``` reset results before next round ```
+
+    ``` for each button, apply the operation to all results from the last round ```
+    | foreach mode=multivalue buttons [
+        | eval
+            op = '<<ITEM>>',
+            a = replace(op, "^\D*(\d+).*$", "\1"),
+            b = replace(op, "^.*->(\d+)$", "\1"),
+            results = mvdedup(mvappend(
+                results,
+                mvmap(x, tostring(case(
+                    match(op, "^\d+$"), if(x == 0, "", x) . a,
+                    match(op, "^\*"),   x * a,
+                    match(op, "^\/"),   floor(x / a),
+                    match(op, "->"),    if(x == 0, b, replace(x, a, b)),
+                    match(op, "oct"),   printf("%o", x),
+                    match(op, "bks"),   coalesce(tonumber(replace(x, "\d$", "")), 0)
+                )))
+            ))
+    ]
+]
+
+``` sum results for solution ```
+| stats sum(results) as solution
