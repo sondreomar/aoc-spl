@@ -46,27 +46,22 @@
 ``` find shortest length where no bucket has more than one color ```
 | foreach mode=multivalue i [
     | eval
-        colors_by_bucket = if(
+        buckets_by_color = if(
             isnotnull(solution),
             null(),
             mvappend(
-                mvdedup(mvmap(r, r % '<<ITEM>>' . ",r")),
-                mvdedup(mvmap(o, o % '<<ITEM>>' . ",o")),
-                mvdedup(mvmap(y, y % '<<ITEM>>' . ",y")),
-                mvdedup(mvmap(g, g % '<<ITEM>>' . ",g")),
-                mvdedup(mvmap(b, b % '<<ITEM>>' . ",b")),
-                mvdedup(mvmap(v, v % '<<ITEM>>' . ",v"))
+                mvdedup(mvmap(r, tostring(r % '<<ITEM>>'))),
+                mvdedup(mvmap(o, tostring(o % '<<ITEM>>'))),
+                mvdedup(mvmap(y, tostring(y % '<<ITEM>>'))),
+                mvdedup(mvmap(g, tostring(g % '<<ITEM>>'))),
+                mvdedup(mvmap(b, tostring(b % '<<ITEM>>'))),
+                mvdedup(mvmap(v, tostring(v % '<<ITEM>>')))
             )
         ),
         conflicts = if(
             isnotnull(solution),
             null(),
-            mvcount(colors_by_bucket) - mvcount(
-                mvdedup(mvmap(
-                    colors_by_bucket,
-                    replace(colors_by_bucket, ",.*", "")
-                ))
-            )
+            mvcount(buckets_by_color) - mvcount(mvdedup(buckets_by_color))
         ),
         solution = case(
             isnotnull(solution), solution,
