@@ -1,0 +1,147 @@
+| inputaoc 2026-06.txt
+
+``` extract all connection pairs ```
+| rex "^(?<a>\d+)-(?<b>.*)$"
+| eval
+    b = split(b, ","),
+    pair = mvappend(
+        mvmap(b, a + "," + b),
+        mvmap(b, b + "," + a)
+    )
+| fields pair
+| mvexpand pair
+
+``` reduce to one row per light ```
+| rex field=pair "^(?<a>[^,]+),(?<b>.+)$"
+| stats values(b) as b by a
+
+``` reduce to one row ```
+| eval lights = mvjoin(mvappend(a, b), ",")
+| stats values(lights) as lights
+
+``` start in a corner ```
+| eval
+    side = sqrt(mvcount(lights)),
+    ``` pick the first light with 2 edges ```
+    start = mvindex(
+        mvfilter(len(replace(lights, "[^,]+", "")) == 2),
+        0
+    ),
+    grid = mvindex(split(start, ","), 0)
+
+``` build the grid ```
+| eval i = mvrange(1, mvcount(lights))
+| foreach mode=multivalue i [
+    | eval
+        i = '<<ITEM>>',
+        from = mvindex(
+            grid,
+            if(
+                i < side, ``` if on first row ```
+                i - 1,    ``` use pos to the left ```
+                i - side  ``` otherwise pos above ```
+            )
+        ),
+        ``` get edges of from ```
+        edges = mvindex(
+            split(
+                mvindex(lights, mvfind(lights, "^".from.",")),
+                ","
+            ),
+            1,
+            -1
+        ),
+        ``` get candidate lights from edges ```
+        cand = mvmap(
+            edges,
+            mvindex(lights, mvfind(lights, "^".edges.","))
+        ),
+        ``` determine the next light ```
+        ``` first row: any light not on the grid with less than 4 edges ```
+        ``` later: from is above and can only have one edge not on the grid ```
+        next = mvindex(
+            mvmap(
+                cand,
+                case(
+                    i < side AND len(replace(cand, "[^,]+", "")) > 3, null(),
+                    mvindex(split(cand, ","), 0) in (grid),           null(),
+                    true(),                                           cand
+                )
+            ),
+            0
+        ),
+        grid = mvappend(grid, mvindex(split(next, ","), 0))
+]
+
+``` puzzle coords: exmpl / input ```
+```          ID 1: 11,20 / 47,30 ```
+```          ID 2: 10,22 / 29,59 ```
+```          ID 3: 12,20 / 56,35 ```
+| eval
+    coords = if(
+        side == 3, ``` 3 == example ```
+        mvappend("11,20", "10,22", "12,20"),
+        mvappend("47,30", "29,59", "56,35")
+    )
+| foreach 1 2 3 [
+    | eval
+        p_x<<FIELD>> = mvindex(split(mvindex(coords, <<FIELD>> - 1), ","), 0),
+        p_y<<FIELD>> = mvindex(split(mvindex(coords, <<FIELD>> - 1), ","), 1)
+]
+
+``` puzzle vectors ```
+| eval
+    p_x1x2 = p_x2 - p_x1,
+    p_y1y2 = p_y2 - p_y1,
+    p_x1x3 = p_x3 - p_x1,
+    p_y1y3 = p_y3 - p_y1
+
+``` local coords ```
+| foreach 1 2 3 [
+    | eval
+        x<<FIELD>> = mvfind(grid, "^<<FIELD>>$") % side,
+        y<<FIELD>> = floor(mvfind(grid, "^<<FIELD>>$") / side)
+]
+
+``` try different orientations ```
+| eval
+    1->2 = mvappend(
+        if( (x2 - x1) == p_x1x2 and  (y2 - y1) == p_y1y2, "0", null()), ``` ( dx,  dy) ```
+        if(-(y2 - y1) == p_x1x2 and  (x2 - x1) == p_y1y2, "1", null()), ``` (-dy,  dx) ```
+        if(-(x2 - x1) == p_x1x2 and -(y2 - y1) == p_y1y2, "2", null()), ``` (-dx, -dy) ```
+        if( (y2 - y1) == p_x1x2 and -(x2 - x1) == p_y1y2, "3", null()), ``` ( dy, -dx) ```
+        if( (y2 - y1) == p_x1x2 and  (x2 - x1) == p_y1y2, "4", null()), ``` ( dy,  dx) ```
+        if(-(x2 - x1) == p_x1x2 and  (y2 - y1) == p_y1y2, "5", null()), ``` (-dx,  dy) ```
+        if(-(y2 - y1) == p_x1x2 and -(x2 - x1) == p_y1y2, "6", null()), ``` (-dy, -dx) ```
+        if( (x2 - x1) == p_x1x2 and -(y2 - y1) == p_y1y2, "7", null())  ``` ( dx, -dy) ```
+    ),
+    1->3 = mvappend(
+        if( (x3 - x1) == p_x1x3 and  (y3 - y1) == p_y1y3, "0", null()), ``` ( dx,  dy) ```
+        if(-(y3 - y1) == p_x1x3 and  (x3 - x1) == p_y1y3, "1", null()), ``` (-dy,  dx) ```
+        if(-(x3 - x1) == p_x1x3 and -(y3 - y1) == p_y1y3, "2", null()), ``` (-dx, -dy) ```
+        if( (y3 - y1) == p_x1x3 and -(x3 - x1) == p_y1y3, "3", null()), ``` ( dy, -dx) ```
+        if( (y3 - y1) == p_x1x3 and  (x3 - x1) == p_y1y3, "4", null()), ``` ( dy,  dx) ```
+        if(-(x3 - x1) == p_x1x3 and  (y3 - y1) == p_y1y3, "5", null()), ``` (-dx,  dy) ```
+        if(-(y3 - y1) == p_x1x3 and -(x3 - x1) == p_y1y3, "6", null()), ``` (-dy, -dx) ```
+        if( (x3 - x1) == p_x1x3 and -(y3 - y1) == p_y1y3, "7", null())  ``` ( dx, -dy) ```
+    )
+
+``` coords to find (not yet oriented correctly) ```
+| eval
+    find = if(side == 3, 7, 2026),
+    find_x = mvfind(grid, "^".find."$") % side,
+    find_y = floor(mvfind(grid, "^".find."$") / side)
+
+``` use the orientation that matches both 1->2 and 1->3 for the solution ```
+| eval
+    result = mvmap('1->2', if('1->2' in ('1->3'), '1->2', null())),
+    solution = case(
+        result == 0, printf("%d,%d", p_x1 + (find_x - x1), p_y1 + (find_y - y1)), ``` ( dx,  dy) ```
+        result == 1, printf("%d,%d", p_x1 - (find_y - y1), p_y1 + (find_x - x1)), ``` (-dy,  dx) ```
+        result == 2, printf("%d,%d", p_x1 - (find_x - x1), p_y1 - (find_y - y1)), ``` (-dx, -dy) ```
+        result == 3, printf("%d,%d", p_x1 + (find_y - y1), p_y1 - (find_x - x1)), ``` ( dy, -dx) ```
+        result == 4, printf("%d,%d", p_x1 + (find_y - y1), p_y1 + (find_x - x1)), ``` ( dy,  dx) ```
+        result == 5, printf("%d,%d", p_x1 - (find_x - x1), p_y1 + (find_y - y1)), ``` (-dx,  dy) ```
+        result == 6, printf("%d,%d", p_x1 - (find_y - y1), p_y1 - (find_x - x1)), ``` (-dy, -dx) ```
+        result == 7, printf("%d,%d", p_x1 + (find_x - x1), p_y1 - (find_y - y1))  ``` ( dx, -dy) ```
+    )

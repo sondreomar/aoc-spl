@@ -1,0 +1,51 @@
+| inputaoc 2026-06.txt
+
+``` extract all connection pairs ```
+| rex "^(?<a>\d+)-(?<b>.*)$"
+| eval
+    b = split(b, ","),
+    pair = mvappend(
+        mvmap(b, a + "," + b),
+        mvmap(b, b + "," + a)
+    )
+| fields pair
+| mvexpand pair
+
+``` reduce to one row per light ```
+| rex field=pair "^(?<a>[^,]+),(?<b>.+)$"
+| stats values(b) as b by a
+
+``` reduce to one row ```
+| eval lights = mvjoin(mvappend(a, b), ",")
+| stats values(lights) as lights
+
+``` remove outer rings until one light remains ```
+| eval i = mvrange(0, 20)
+| foreach mode=multivalue i [
+    | eval
+        edges = mvjoin(
+            mvmap(
+                lights,
+                if(
+                    len(replace(lights, "[^,]+", "")) < 4,
+                    mvindex(split(lights, ","), 0),
+                    null()
+                )
+            ),
+            "|"
+        ),
+        lights = mvmap(
+            lights,
+            if(
+                match(lights, "^(".edges."),"),
+                null(),
+                replace(lights, ",(".edges.")(?=,|$)", "")
+            )
+        )
+]
+
+``` fail if more than one remains, too few iterations ```
+| where mvcount(lights) == 1
+| require
+
+| eval solution = lights
