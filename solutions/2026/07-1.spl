@@ -1,0 +1,103 @@
+| inputaoc 2026-07.txt
+
+``` extract initial info ```
+| rex "^(?<a>\w+) is at (?<x>\d+),(?<y>\d+)"
+| rex "^(?<a>\w+) is between (?<b1>\w+) and (?<b2>\w+)"
+| rex "^(?<a>\w+) is (?<dx>[+-]\d+),(?<dy>[+-]\d+) from (?<b>\w+)"
+
+``` encode ```
+| fillnull value="_" a x y b1 b2 dx dy b
+| eval
+    info = _raw,
+    _raw = mvjoin(mvappend(a, x, y, b1, b2, dx, dy, b), ",")
+
+``` reduce to one row ```
+| stats
+    values(_raw) as _raw
+    values(info) as info
+
+``` decode ```
+| rex "(?<a>\S+),(?<x>\S+),(?<y>\S+),(?<b1>\S+),(?<b2>\S+),(?<dx>\S+),(?<dy>\S+),(?<b>\S+)"
+| fields - _raw
+
+``` find shovel dependencies ```
+| eval
+    id = "SHOVEL",
+    dependencies = id
+| foreach mode=multivalue info [
+    | eval
+        i = mvmap(id, mvfind(a, "^".id."$")),
+        depends_on = mvmap(
+            i,
+            coalesce(
+                nullif(mvindex(b, i), "_"),
+                mvappend(nullif(mvindex(b1, i), "_"), nullif(mvindex(b2, i), "_"))
+            )
+        ),
+        dependencies = mvappend(dependencies, depends_on),
+        id = depends_on
+]
+
+``` resolve dependencies ```
+| eval dependencies = mvreverse(dependencies)
+| foreach mode=multivalue dependencies [
+    | eval
+        id = '<<ITEM>>',
+        i = mvfind(a, "^".id."$"),
+        _a = nullif(mvindex(a, i), "_"),
+        _x = nullif(mvindex(x, i), "_"),
+        _y = nullif(mvindex(y, i), "_"),
+        _b1 = nullif(mvindex(b1, i), "_"),
+        _b2 = nullif(mvindex(b2, i), "_"),
+        _dx = nullif(mvindex(dx, i), "_"),
+        _dy = nullif(mvindex(dy, i), "_"),
+        _b = nullif(mvindex(b, i), "_"),
+        _x = case(
+            isnotnull(_x), _x,
+            isnotnull(_b), tonumber(mvindex(x, mvfind(a, "^"._b."$"))) + _dx,
+            true(),        sum(
+                tonumber(mvindex(x, mvfind(a, "^"._b1."$"))),
+                (
+                    tonumber(mvindex(x, mvfind(a, "^"._b2."$"))) -
+                    tonumber(mvindex(x, mvfind(a, "^"._b1."$")))
+                ) / 2
+            )
+        ),
+        _y = case(
+            isnotnull(_y), _y,
+            isnotnull(_b), tonumber(mvindex(y, mvfind(a, "^"._b."$"))) + _dy,
+            true(),        sum(
+                tonumber(mvindex(y, mvfind(a, "^"._b1."$"))),
+                (
+                    tonumber(mvindex(y, mvfind(a, "^"._b2."$"))) -
+                    tonumber(mvindex(y, mvfind(a, "^"._b1."$")))
+                ) / 2
+            )
+        ),
+        x = if(
+            isnotnull(_x),
+            mvappend(
+                if(i > 0, mvindex(x, 0, i - 1), null()),
+                _x,
+                mvindex(x, i + 1, -1)
+            ),
+            x
+        ),
+        y = if(
+            isnotnull(_y),
+            mvappend(
+                if(i > 0, mvindex(y, 0, i - 1), null()),
+                _y,
+                mvindex(y, i + 1, -1)
+            ),
+            y
+        )
+]
+
+``` extract shovel coordinates ```
+| eval
+    solution = printf(
+        "%s,%s",
+        mvindex(x, mvfind(a, "^SHOVEL$")),
+        mvindex(y, mvfind(a, "^SHOVEL$"))
+    )
