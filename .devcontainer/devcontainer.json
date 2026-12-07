@@ -40,29 +40,44 @@
                 "[splunk_search]": {
                     "editor.autoIndent": "advanced",
                     "editor.insertSpaces": true,
-                    "editor.tabSize": 2,
+                    "editor.tabSize": 4,
                     "files.insertFinalNewline": true
                 },
                 "[splunk]": {
                     "editor.autoIndent": "full",
                     "editor.insertSpaces": true,
-                    "editor.tabSize": 2
+                    "editor.tabSize": 4
                 },
+                "python.languageServer": "None", // Use ty instead of Pylance
                 "python.defaultInterpreterPath": "${containerWorkspaceFolder}/.venv/bin/python3",
+                "ty.interpreter": "${containerWorkspaceFolder}/.venv/bin/python3",
                 "ruff.interpreter": [
                     "${containerWorkspaceFolder}/.venv/bin/python3"
                 ],
                 "splunk.spec.FilePath": "/opt/splunk/etc/system/README/",
                 "splunk.search.searchOutputMode": "json",
                 "splunk.commands.splunkRestUrl": "https://localhost:8089",
-                "splunk.commands.enableCertificateVerification": false
+                "splunk.commands.enableCertificateVerification": false,
+                "[python]": {
+                    "editor.codeActionsOnSave": {
+                        "source.organizeImports": "explicit"
+                    },
+                    "editor.defaultFormatter": "charliermarsh.ruff",
+                    "editor.formatOnSave": true,
+                    "editor.rulers": [
+                        100
+                    ],
+                    "editor.tabSize": 4
+                },
+                "splunk.semanticLinting.enabled": false
             },
             "extensions": [
-                "ms-azuretools.vscode-docker",
+                "ms-azuretools.vscode-containers",
                 "Splunk.splunk",
                 "arcsector.vscode-splunk-search-syntax",
                 "ms-python.python",
-                "ms-python.vscode-pylance",
+                "-ms-python.vscode-pylance",
+                "astral-sh.ty",
                 "charliermarsh.ruff",
                 "wholroyd.jinja",
                 "GitHub.copilot-chat"
